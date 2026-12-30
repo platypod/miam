@@ -9,11 +9,12 @@ again, collect new ones.
 """
 
 import csv
+import re
 from pathlib import Path
 
 import pytest
 
-from ingredients import foods, phrase_key, read, split
+from ingredients import UNITS, foods, phrase_key, read, split
 
 with (Path(__file__).parent / "data" / "ingredient_lines.csv").open(encoding="utf-8") as file:
     REFERENCE = list(csv.DictReader(file, delimiter=";"))
@@ -85,3 +86,11 @@ def test_food_list():
 def test_long_nonsense_is_fast():
     for text in ("1" * 500, "a " * 250, "1 " * 250, "(" * 500, "d'" * 250, "1/" * 250):
         read(text), split(text)
+
+
+def test_every_unit_has_a_name_on_screen():
+    texts = (Path(__file__).parent.parent / "frontend/src/i18n.ts").read_text(encoding="utf-8")
+    named = re.findall(r"units: \{([^}]*)\}", texts)
+    assert len(named) == 2
+    for names in named:
+        assert set(re.findall(r"(\w+): '", names)) == UNITS

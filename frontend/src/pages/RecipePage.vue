@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type Linked, type Recipe } from '../api'
+import { api, type Food, type Ingredient, type Linked, type Recipe } from '../api'
+import IngredientFix from '../IngredientFix.vue'
+import { duration, formatNumber, loadFoods, scaled } from '../recipe'
 import { active, here } from '../session'
 import { useAction } from '../useAction'
 
@@ -13,6 +15,20 @@ const { busy, error, run } = useAction()
 const recipe = ref<Recipe | null>(null)
 const links = ref<Linked[]>([])
 const shares = ref<string[]>([])
+const foods = ref(new Map<string, Food>())
+const fixing = ref('')
+
+// Without a number of servings, the same buttons multiply the recipe: ×½, ×1, ×1½…
+const wanted = ref(1)
+const stepBy = computed(() => (recipe.value?.servings ? 1 : 0.5))
+const factor = computed(() => wanted.value / (recipe.value?.servings ?? 1))
+const unread = computed(() => recipe.value?.ingredients.filter((i) => i.status === 'unread').length ?? 0)
+const shown = computed(() => recipe.value?.ingredients.map((line) => ({ line, ...scaled(line, factor.value) })) ?? [])
+const canFix = (line: Ingredient) => !recipe.value?.shared_by && line.status !== 'heading'
+async function fixed() {
+  fixing.value = ''
+  await run(async () => { recipe.value = await api<Recipe>('GET', here(path)) })
+}
 
 async function load() {
   recipe.value = await api<Recipe>('GET', here(path))
@@ -21,7 +37,11 @@ async function load() {
     shares.value = await api<string[]>('GET', here(`${path}/shares`))
   }
 }
-onMounted(() => run(load))
+onMounted(() => run(async () => {
+  await load()
+  wanted.value = recipe.value?.servings ?? 1
+  if (!recipe.value?.shared_by) foods.value = await loadFoods()
+}))
 
 const toggle = async (id: string) => {
   await run(() => api(shares.value.includes(id) ? 'DELETE' : 'PUT', here(`${path}/shares/${id}`)).then(load))
@@ -45,6 +65,39 @@ const drop = () => run(async () => {
     <h1>{{ recipe.title }}</h1>
     <p v-if="recipe.shared_by" class="soft">{{ $t('recipes.sharedBy', { name: recipe.shared_by }) }}</p>
     <p v-if="recipe.source_url"><a :href="recipe.source_url" target="_blank" rel="noopener noreferrer">{{ $t('recipes.open') }}</a></p>
+    <p v-if="recipe.prep_minutes || recipe.cook_minutes" class="soft">
+      <span v-if="recipe.prep_minutes">{{ $t('recipes.prepTime', { time: duration(recipe.prep_minutes) }) }}</span>
+      <span v-if="recipe.prep_minutes && recipe.cook_minutes"> · </span>
+      <span v-if="recipe.cook_minutes">{{ $t('recipes.cookTime', { time: duration(recipe.cook_minutes) }) }}</span>
+    </p>
+    <p v-if="recipe.tags.length" class="soft">{{ recipe.tags.join(' · ') }}</p>
+    <RouterLink v-if="recipe.steps.length" class="button" style="margin: 8px 0" :to="{ path: `${path}/cook`, query: factor === 1 ? {} : { x: factor } }">{{ $t('recipes.cook') }}</RouterLink>
+
+    <template v-if="recipe.ingredients.length">
+      <div class="head" style="margin: 20px 0 8px">
+        <h2 style="margin: 0">{{ $t('recipes.ingredients') }}</h2>
+        <div class="stepper" role="group" :aria-label="$t('recipes.servings')">
+          <button class="quiet small" :aria-label="$t('recipes.fewer')" :disabled="wanted <= stepBy" @click="wanted -= stepBy">−</button>
+          <output>{{ recipe.servings ? `${wanted} ${$t('recipes.servings').toLowerCase()}` : `× ${formatNumber(wanted)}` }}</output>
+          <button class="quiet small" :aria-label="$t('recipes.more')" :disabled="wanted >= 1000" @click="wanted += stepBy">+</button>
+        </div>
+      </div>
+      <p v-if="unread && !recipe.shared_by" class="soft">{{ $t('recipes.toCheck', { n: unread }, unread) }}</p>
+      <ul class="list">
+        <li v-for="{ line, text, partial } in shown" :key="line.id" :class="{ heading: line.status === 'heading' }">
+          <IngredientFix v-if="fixing === line.id" :line="line" :recipe="recipe.id" :foods="foods" @done="fixed" @cancel="fixing = ''" />
+          <component :is="canFix(line) ? 'button' : 'span'" v-else class="line" :title="canFix(line) ? $t('recipes.fixLine') : undefined" @click="canFix(line) && (fixing = line.id)">
+            <span>{{ text }}<span v-if="partial" class="soft block">{{ $t('recipes.written', { text: line.raw }) }}</span></span>
+            <span v-if="line.status === 'unread' && !recipe.shared_by" class="flag">{{ $t('recipes.check') }}</span>
+          </component>
+        </li>
+      </ul>
+    </template>
+    <template v-if="recipe.steps.length">
+      <h2>{{ $t('recipes.steps') }}</h2>
+      <ol class="steps"><li v-for="(s, n) in recipe.steps" :key="n">{{ s }}</li></ol>
+    </template>
+    <h2 v-if="recipe.notes">{{ $t('recipes.notes') }}</h2>
     <p v-if="recipe.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ recipe.notes }}</p>
 
     <div v-if="recipe.shared_by" class="actions">

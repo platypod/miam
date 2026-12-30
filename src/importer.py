@@ -41,7 +41,8 @@ def draft(page: str, url: str) -> dict | None:
         lines = [_clean(i, 500) for i in _try(recipe.ingredients) or []]
     lines = [part for line in lines if line for part in ingredients.split(line)]
     steps = [_clean(s, 5000) for s in _try(recipe.instructions_list) or []]
-    title = _clean(_try(recipe.title), 200)
+    # Sites add words for search engines: "Gratin dauphinois : la meilleure recette".
+    title = re.sub(r"\s+[:|–-]\s+(?:la |les |nos )?(?:meilleures? )?recettes?\b.*$", "", _clean(_try(recipe.title), 200), flags=re.I)
     if not title or not (lines or steps):
         return None
     servings = re.search(r"\d+", str(_try(recipe.yields) or ""))

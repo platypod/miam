@@ -4,7 +4,15 @@ export interface Household { id: string; name: string; role: 'owner' | 'member' 
 export interface Member { id: string; name: string; role: 'owner' | 'member' }
 export interface Linked { id: string; name: string }
 export interface Invitation { id: string; kind: 'member' | 'link'; expires_at: string }
-export interface Recipe { id: string; title: string; notes: string; source_url: string | null; shared_by: string | null }
+export interface Food { id: string; fr: string; en: string }
+export interface Ingredient {
+  id: string; raw: string; status: 'read' | 'unread' | 'checked' | 'heading'; quantity: number | null; quantity_max: number | null
+  unit: string | null; food: string | null; qty_start: number | null; qty_end: number | null
+}
+interface RecipeBase { title: string; source_url: string | null; servings: number | null; prep_minutes: number | null; cook_minutes: number | null }
+export interface RecipeSummary extends RecipeBase { id: string; tags: string[]; foods: string[]; shared_by: string | null }
+export interface Draft extends RecipeBase { steps: string[] }
+export interface Recipe extends Draft { id: string; notes: string; tags: string[]; ingredients: Ingredient[]; shared_by: string | null }
 export interface AdminAccount { id: string; name: string; email: string | null; is_admin: boolean; disabled: boolean; local: boolean }
 
 /** `code` is a key under `errors` in i18n.ts. */

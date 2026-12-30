@@ -3,8 +3,8 @@
 What to eat, at home or outside, for several households. Self-hosted, phone first,
 in French and English.
 
-**Status: early development.** Accounts, households, invitations and sharing work.
-Recipes are only a title, a link and notes for now. The full plan is in
+**Status: early development.** Households, sharing and recipes work.
+Eating out, the week's plan and the shopping list come next. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -35,6 +35,16 @@ Miam refuses to start if the second one could bypass household separation.
   A share is read-only. The other household can keep its own copy, which stays after
   you stop sharing.
 - Administrators manage accounts. They see nothing inside other households.
+
+## Recipes
+
+- **Import by link** from most recipe sites, or from the phone's Share menu (Android). You
+  check the result before saving.
+- **Ingredients are read, not only stored**: quantity, unit and food, in French first. About
+  nine lines in ten are read right. A line Miam does not understand is marked, and your
+  correction is remembered for the household.
+- Change the number of servings, search by title, tag or ingredient, and cook step by step
+  with timers and the screen kept on. Leave that page open for a timer to ring.
 
 ## Develop
 

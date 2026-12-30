@@ -15,9 +15,15 @@ const fr = {
   },
   welcome: { title: 'Bienvenue, {name}', text: "Un foyer réunit les personnes qui mangent ensemble. Créez le vôtre, ou ouvrez le lien d'invitation que l'on vous a envoyé.", name: 'Nom du foyer', create: 'Créer le foyer' },
   recipes: {
-    title: 'Recettes', add: 'Ajouter', empty: 'Aucune recette pour le moment.', sharedBy: 'Partagée par {name}', edit: 'Modifier', recipe: 'Titre', notes: 'Notes', source: 'Lien', open: 'Voir la recette originale',
+    title: 'Recettes', add: 'Ajouter', empty: 'Aucune recette pour le moment.', sharedBy: 'Partagée par {name}', edit: 'Modifier', recipe: 'Titre', notes: 'Notes', source: 'Lien',
+    servings: 'Portions', prep: 'Préparation (min)', cooking: 'Cuisson (min)', prepTime: 'Préparation {time}', cookTime: 'Cuisson {time}', ingredients: 'Ingrédients', ingredientLines: 'Ingrédients (un par ligne)', steps: 'Étapes', stepLines: 'Étapes (une par ligne)', tags: 'Étiquettes', tagsHint: 'hiver, rapide, végétarien', search: 'Titre, étiquette ou ingrédient', noMatch: 'Aucune recette ne correspond.',
+    fewer: 'Diminuer', more: 'Augmenter', check: 'À vérifier', toCheck: "{n} ligne n'a pas été comprise. Touchez-la pour la corriger. | {n} lignes n'ont pas été comprises. Touchez-les pour les corriger.", fixLine: 'Corriger', written: 'Écrit : {text}', cook: 'Cuisiner pas à pas', open: 'Voir la recette originale',
     keep: 'Garder une copie', drop: 'Retirer de ma liste', confirmDelete: 'Supprimer cette recette ? Les foyers avec qui elle est partagée ne la verront plus.', share: 'Partager avec', shareNone: "Reliez d'abord un autre foyer depuis l'onglet Foyer.",
   },
+  import: { link: "Lien d'une recette", button: 'Importer', done: "Recette lue. Relisez-la avant de l'enregistrer." },
+  fix: { quantity: 'Quantité', unit: 'Unité', food: 'Aliment', unknown: 'Choisissez un aliment de la liste, ou laissez vide.', help: 'Miam retiendra cet aliment pour vos prochaines recettes. Laissez vide si la ligne est juste telle quelle.' },
+  cook: { step: 'Étape {n} sur {total}', previous: 'Précédent', next: 'Suivant', finish: 'Terminé', start: 'Minuteur {time}', timer: 'Étape {n}', done: "C'est prêt", stop: 'Arrêter', none: "Cette recette n'a pas d'étapes." },
+  units: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', tbsp: 'cuillère à soupe', tsp: 'cuillère à café', piece: 'morceau', slice: 'tranche', clove: 'gousse', pinch: 'pincée', packet: 'sachet ou paquet', can: 'boîte', jar: 'pot', carton: 'brique', bottle: 'bouteille', glass: 'verre', cup: 'tasse', bunch: 'bouquet ou botte', sprig: 'branche ou brin', leaf: 'feuille', handful: 'poignée', knob: 'noix', cube: 'cube', bar: 'tablette', stick: 'bâton', roll: 'rouleau', ball: 'boule', head: 'tête', ladle: 'louche', drizzle: 'filet', drop: 'goutte', capful: 'bouchon', zest: 'zeste', cm: 'cm', oz: 'once', lb: 'livre', },
   household: {
     members: 'Membres', owner: 'Responsable', member: 'Membre', you: 'vous', makeOwner: 'Nommer responsable', makeMember: 'Rendre membre', remove: 'Retirer', leave: 'Quitter ce foyer',
     confirmRemove: 'Retirer {name} du foyer ?', confirmLeave: 'Quitter ce foyer ? Il faudra une nouvelle invitation pour revenir.', inviteMember: 'Inviter quelqu’un', links: 'Foyers reliés',
@@ -36,6 +42,7 @@ const fr = {
   },
   share: { title: 'Lien reçu', none: "Aucun lien trouvé dans ce partage.", create: 'Créer une recette' },
   errors: {
+    import_unreachable: "Impossible d'ouvrir cette page. Vérifiez le lien, ou saisissez la recette.", import_no_recipe: "Aucune recette trouvée sur cette page. Vous pouvez la saisir.", too_many_imports: "Trop d'imports. Réessayez dans une heure.",
     gate: 'Votre accès a expiré. Rechargez la page.', offline: 'Pas de connexion au serveur.', unknown: "Une erreur s'est produite.", invalid: 'Vérifiez les champs du formulaire.', signed_out: 'Votre session est terminée.', admin_only: 'Réservé aux administrateurs.', owner_only: 'Réservé aux responsables du foyer.',
     not_found: 'Introuvable.', wrong_credentials: 'E-mail ou mot de passe incorrect.', wrong_password: 'Mot de passe actuel incorrect.', wrong_setup_code: "Code d'installation incorrect.", too_many_attempts: "Trop d'essais. Réessayez dans 15 minutes.",
     account_disabled: 'Ce compte est désactivé.', email_taken: 'Un compte existe déjà avec cet e-mail.', last_owner: 'Nommez un autre responsable avant, ou supprimez le foyer.', invitation_invalid: "Cette invitation a expiré ou a déjà servi.",
@@ -58,9 +65,15 @@ const en: typeof fr = {
   },
   welcome: { title: 'Welcome, {name}', text: 'A household is the people who eat together. Create yours, or open the invitation link someone sent you.', name: 'Household name', create: 'Create household' },
   recipes: {
-    title: 'Recipes', add: 'Add', empty: 'No recipes yet.', sharedBy: 'Shared by {name}', edit: 'Edit', recipe: 'Title', notes: 'Notes', source: 'Link', open: 'See the original recipe',
+    title: 'Recipes', add: 'Add', empty: 'No recipes yet.', sharedBy: 'Shared by {name}', edit: 'Edit', recipe: 'Title', notes: 'Notes', source: 'Link',
+    servings: 'Servings', prep: 'Preparation (min)', cooking: 'Cooking (min)', prepTime: 'Preparation {time}', cookTime: 'Cooking {time}', ingredients: 'Ingredients', ingredientLines: 'Ingredients (one per line)', steps: 'Steps', stepLines: 'Steps (one per line)', tags: 'Tags', tagsHint: 'winter, quick, vegetarian', search: 'Title, tag or ingredient', noMatch: 'No recipe matches.',
+    fewer: 'Fewer', more: 'More', check: 'To check', toCheck: '{n} line was not understood. Tap it to correct it. | {n} lines were not understood. Tap them to correct them.', fixLine: 'Correct', written: 'Written: {text}', cook: 'Cook step by step', open: 'See the original recipe',
     keep: 'Keep a copy', drop: 'Remove from my list', confirmDelete: 'Delete this recipe? Households you shared it with will no longer see it.', share: 'Share with', shareNone: 'First link another household from the Household tab.',
   },
+  import: { link: 'Link to a recipe', button: 'Import', done: 'Recipe read. Check it before saving.' },
+  fix: { quantity: 'Quantity', unit: 'Unit', food: 'Food', unknown: 'Choose a food from the list, or leave it empty.', help: 'Miam will remember this food for your next recipes. Leave it empty if the line is right as it is.' },
+  cook: { step: 'Step {n} of {total}', previous: 'Previous', next: 'Next', finish: 'Done', start: 'Timer {time}', timer: 'Step {n}', done: 'Ready', stop: 'Stop', none: 'This recipe has no steps.' },
+  units: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', tbsp: 'tablespoon', tsp: 'teaspoon', piece: 'piece', slice: 'slice', clove: 'clove', pinch: 'pinch', packet: 'packet', can: 'can', jar: 'jar', carton: 'carton', bottle: 'bottle', glass: 'glass', cup: 'cup', bunch: 'bunch', sprig: 'sprig', leaf: 'leaf', handful: 'handful', knob: 'knob', cube: 'cube', bar: 'bar', stick: 'stick', roll: 'roll', ball: 'ball', head: 'head', ladle: 'ladle', drizzle: 'drizzle', drop: 'drop', capful: 'capful', zest: 'zest', cm: 'cm', oz: 'ounce', lb: 'pound', },
   household: {
     members: 'Members', owner: 'Owner', member: 'Member', you: 'you', makeOwner: 'Make owner', makeMember: 'Make member', remove: 'Remove', leave: 'Leave this household',
     confirmRemove: 'Remove {name} from the household?', confirmLeave: 'Leave this household? You will need a new invitation to come back.', inviteMember: 'Invite someone', links: 'Linked households',
@@ -79,6 +92,7 @@ const en: typeof fr = {
   },
   share: { title: 'Link received', none: 'No link found in what was shared.', create: 'Create a recipe' },
   errors: {
+    import_unreachable: 'Cannot open this page. Check the link, or type the recipe.', import_no_recipe: 'No recipe found on this page. You can type it.', too_many_imports: 'Too many imports. Try again in an hour.',
     gate: 'Your access has expired. Reload the page.', offline: 'Cannot reach the server.', unknown: 'Something went wrong.', invalid: 'Check the form fields.', signed_out: 'Your session has ended.', admin_only: 'Administrators only.', owner_only: 'Household owners only.',
     not_found: 'Not found.', wrong_credentials: 'Wrong email or password.', wrong_password: 'Wrong current password.', wrong_setup_code: 'Wrong setup code.', too_many_attempts: 'Too many attempts. Try again in 15 minutes.',
     account_disabled: 'This account is disabled.', email_taken: 'An account already uses this email.', last_owner: 'Name another owner first, or delete the household.', invitation_invalid: 'This invitation has expired or was already used.',

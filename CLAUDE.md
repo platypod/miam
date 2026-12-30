@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Step 1 is built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 and 2 are built.
 
 | Layer | Choice |
 |---|---|
@@ -23,6 +23,21 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Step 1 is built.
 - To make something shareable, add a nullable column to `share_grant` with a composite foreign
   key like `recipe_id`'s, so PostgreSQL itself checks who owns the item.
 - Accounts are never matched by email between a login provider and local login.
+
+## Reading ingredients
+
+- `src/ingredients.py` reads a line; the foods are in `src/data/foods.csv` (`fr;en;aisle;aliases`).
+  A food's id is made from its French name: never rename one, recipes point to it.
+- **It must flag what it does not know rather than guess.** Do not make two foods one because
+  they are close: a shopping list would buy the wrong thing.
+- `tests/data/ingredient_lines.csv` holds checked readings. The reader has been tuned on them,
+  so its score there means nothing: measure on new lines.
+- `raw` is what people see. Everything else on the line is our reading of it.
+
+## Pages downloaded for a user
+
+- Only through `fetch.fetch_page`. It refuses private addresses at connection time, so that a
+  link cannot reach the machines around the server.
 
 ## Other conventions
 

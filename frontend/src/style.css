@@ -39,3 +39,28 @@ button:disabled { opacity: .55; cursor: default; }
 nav.tabs { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav.tabs a { flex: 1; max-width: 200px; min-height: 56px; display: grid; place-content: center; justify-items: center; font-size: .85rem; color: var(--soft); text-decoration: none; }
 nav.tabs a.router-link-active { color: var(--accent); font-weight: 700; }
+.block { display: block; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end; }
+textarea.tall { min-height: 200px; field-sizing: content; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { min-width: 44px; min-height: 44px; font-size: 1.2rem; }
+.list > li.heading { font-weight: 700; }
+button.line { all: unset; box-sizing: border-box; cursor: pointer; }
+.line { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+button.line:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.flag { flex: none; color: var(--danger); font-size: .85rem; font-weight: 600; }
+.list > li > form.fix { flex: 1 1 100%; }
+.steps { padding-left: 24px; }
+.steps li { margin: 10px 0; overflow-wrap: anywhere; }
+ul.plain { padding-left: 20px; }
+ul.plain .heading { list-style: none; margin-left: -20px; font-weight: 700; }
+summary { cursor: pointer; min-height: 32px; font-weight: 600; }
+.cook-step { font-size: 1.6rem; line-height: 1.4; overflow-wrap: anywhere; }
+.cook-bar { margin-top: 24px; }
+.cook-move { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cook-move > * { min-height: 60px; }
+.timers { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.timers li { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
+.timers strong { font-variant-numeric: tabular-nums; font-size: 1.2rem; }
+.timers li.done { border: 2px solid var(--accent); }

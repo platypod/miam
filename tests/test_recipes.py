@@ -9,7 +9,7 @@ from conftest import PROVIDER_PORT
 from helpers import link, new_household, new_recipe, ok, sign_in
 
 PAGE = """<html><head><script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "Recipe", "name": "Tarte &amp; pommes",
+{"@context": "https://schema.org", "@type": "Recipe", "name": "Tarte &amp; pommes : la meilleure recette",
  "recipeYield": "6 personnes", "prepTime": "PT20M", "cookTime": "PT1H",
  "recipeIngredient": ["3 pommes", "200 g de farine", "Sel, poivre"],
  "recipeInstructions": [{"@type": "HowToStep", "text": "Couper <b>les pommes</b>."},

@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/recipes', component: () => import('./pages/RecipesPage.vue') },
     { path: '/recipes/new', component: () => import('./pages/RecipeEditPage.vue') },
     { path: '/recipes/:id', component: () => import('./pages/RecipePage.vue') },
+    { path: '/recipes/:id/cook', component: () => import('./pages/CookPage.vue') },
     { path: '/recipes/:id/edit', component: () => import('./pages/RecipeEditPage.vue') },
     { path: '/household', component: () => import('./pages/HouseholdPage.vue') },
     { path: '/settings', component: () => import('./pages/SettingsPage.vue'), meta: { alone: true } },
