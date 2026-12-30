@@ -135,6 +135,11 @@ _BEFORE = set(_words("""
 _SUBSTITUTE = set(_words("végétal végétale vegan végane végétarien végétarienne plant"))
 
 
+def substitute(text: str) -> bool:
+    """"Bolognaise végétale": the animal it names is not in it."""
+    return bool(_SUBSTITUTE & set(_words(text)))
+
+
 def find_food(text: str, extra: dict[str, str] | None = None) -> str | None:
     """The food named first in `text`, by its longest known name.
 

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Food } from '../api'
-import type { Item } from '../changes'
+import type { Item, Usual } from '../changes'
 import HomeTabs from '../HomeTabs.vue'
 import { byAisle, itemAmounts, itemName } from '../aisles'
-import { foodName, loadFoods } from '../recipe'
+import { foodName, loadFoods, plain } from '../recipe'
 import { active } from '../session'
 import SyncState from '../SyncState.vue'
+import { staples, suggested } from '../usual'
 import { addDays, change, live, newId, today, useLive, week } from '../week'
 
 useLive()
+const { locale } = useI18n()
 const foods = ref(new Map<string, Food>())
 onMounted(async () => { try { foods.value = await loadFoods() } catch { /* names of foods come later */ } })
 
@@ -24,6 +27,17 @@ const add = () => {
   if (text) change({ type: 'item.add', item: newId(), name: text })
   added.value = ''
 }
+// What they buy, then common things. Typing narrows both.
+const every = ref(false)
+const removing = ref(false)
+const waiting = computed(() => (week.value?.items ?? []).filter((i) => !i.done).map((i) => ({ food: i.food, name: name(i) })))
+const past = computed(() => suggested((week.value?.usual ?? []).map((u) => ({ ...u, name: itemName(u, foods.value) })), waiting.value, added.value))
+const common = computed(() => suggested(staples(locale.value === 'fr'), [...waiting.value, ...(week.value?.usual ?? []).map((u) => ({ food: u.food, name: u.name }))], added.value))
+const SHORT = 8
+const shownPast = computed(() => (every.value ? past.value : past.value.slice(0, SHORT)))
+const shownCommon = computed(() => (every.value ? common.value : common.value.slice(0, SHORT - shownPast.value.length)))
+const pick = (text: string) => { change({ type: 'item.add', item: newId(), name: text }); if (added.value && plain(text).includes(plain(added.value.trim()))) added.value = '' }
+const touch = (u: Usual) => (removing.value ? change({ type: 'usual.forget', key: u.key }) : pick(u.name))
 const tick = (i: Item) => change({ type: 'item.tick', item: i.id, done: !i.done })
 const editing = ref('')
 const words = ref('')
@@ -42,6 +56,13 @@ const clear = () => change({ type: 'item.clear', items: basket.value.map((i) => 
     <button>{{ $t('recipes.add') }}</button>
     <datalist id="foods"><option v-for="f in foods.values()" :key="f.id" :value="foodName(f)" /></datalist>
   </form>
+  <section v-if="week && (past.length || common.length)" class="usual" :aria-label="$t('shopping.suggestions')">
+    <template v-if="shownPast.length"><p v-if="every" class="soft">{{ $t('shopping.past') }} <button class="quiet small" :aria-pressed="removing" @click="removing = !removing">{{ $t(removing ? 'shopping.removed' : 'household.remove') }}</button></p>
+      <div class="chips"><button v-for="u in shownPast" :key="u.key" class="quiet small" :aria-label="`${$t(removing ? 'household.remove' : 'recipes.add')} ${u.name}`" @click="touch(u)">{{ removing ? '✕' : '+' }} {{ u.name }}</button></div></template>
+    <template v-if="shownCommon.length"><p v-if="every" class="soft">{{ $t('shopping.common') }}</p>
+      <div class="chips"><button v-for="s in shownCommon" :key="s.name" class="quiet small" :aria-label="`${$t('recipes.add')} ${s.name}`" @click="pick(s.name)">+ {{ s.name }}</button></div></template>
+    <button v-if="every || past.length + common.length > SHORT" class="link" @click="every = !every; removing = false">{{ $t(every ? 'shopping.fewer' : 'shopping.more') }}</button>
+  </section>
   <RouterLink v-if="unlisted" class="button quiet" style="width: 100%; margin-top: 12px" to="/shopping/plan">{{ $t('shopping.fromPlan', { n: unlisted }, unlisted) }}</RouterLink>
   <p v-if="!week" class="soft">{{ $t(live.online ? 'common.loading' : 'errors.offline') }}</p>
   <p v-else-if="!aisles.length">{{ $t(basket.length ? 'shopping.allDone' : 'shopping.empty') }}</p>

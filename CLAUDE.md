@@ -69,6 +69,19 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 - What the phone keeps goes through `store.ts`, under the account's id, and is erased at
   sign-out. Unsent changes are never dropped to make room.
 
+- `usual_item` is what a household buys: one line per food (or per name when no food was read),
+  with its last wording. The common items are in `frontend/src/usual.ts`.
+
+## Public recipes
+
+- `public_recipe` is common data written by the server, like `osm_place`: no household in it, and
+  nothing records who looked. "Keep" makes an ordinary recipe of the household.
+- **Read a source only if its licence or terms allow it**, slowly, under our own name, and show its
+  credit on every recipe. mangerbouger.fr allows short extracts: never store its steps.
+- A page we do not understand is skipped, never half read. A source that suddenly shrinks is
+  taken as broken, and the old copy stays.
+- Their ids come from the source and its reference, so they survive a new reading.
+
 ## Stock
 
 - `src/data/keeping.csv` says where a food goes and for how many days, by food or by
@@ -84,6 +97,8 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
   line we cannot read is always "check". Verdicts are never cached: an old one is a wrong one.
 - `src/data/contents.csv` says what each food contains and may contain. A test fails when a food
   of `foods.csv` is missing there. Look at the food's aliases too: "huile" is also peanut oil.
+- **The title counts too**: lists forget the obvious ("Gâteau aux noix" without the walnuts).
+- The filters of the ideas page may put aside tastes and diets, **never allergies**.
 - Suggestions (`suggest.py`) are points with reasons. A new rule needs its weight in `WEIGHTS`
   and its texts under `tonight.why` and `tonight.rule`.
 - Profiles are health information: never shared, never in a vote, never in an address or a log.

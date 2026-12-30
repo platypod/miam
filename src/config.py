@@ -36,6 +36,7 @@ class Settings:
     # Photos. Back this folder up together with the database.
     data_dir: str
     places_url: str
+    recipe_sources: tuple[str, ...]
     geocoder_url: str
     business_url: str
     tile_url: str
@@ -76,6 +77,7 @@ def load() -> Settings:
         data_dir=environ.get("DATA_DIR") or "data",
         # Set to an empty value to turn off.
         places_url=environ.get("PLACES_URL", PLACES_URL),
+        recipe_sources=tuple(environ.get("RECIPE_SOURCES", "wikibooks,metro,mangerbouger").replace(",", " ").split()),
         geocoder_url=environ.get("GEOCODER_URL", "https://data.geopf.fr/geocodage").rstrip("/"),
         business_url=environ.get("BUSINESS_URL", "https://recherche-entreprises.api.gouv.fr").rstrip("/"),
         tile_url=environ.get("TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png",

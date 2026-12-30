@@ -59,6 +59,23 @@ Miam refuses to start if the second one could bypass household separation.
 - **Nutrition per serving**, an estimate from raw ingredients and usual weights. Lines Miam
   cannot weigh are named, and past a third of the recipe it gives no figure. Not health advice.
 
+### Discover
+
+The *Discover* tab offers public recipes, to preview and copy among yours. They are filtered for
+your household's allergies and diets. Miam reads three French sources and keeps them for a month:
+
+| Source | Licence |
+|---|---|
+| [Livre de cuisine](https://fr.wikibooks.org/wiki/Livre_de_cuisine), Wikibooks | CC BY-SA 4.0 |
+| [Recettes de chefs](https://www.data.gouv.fr/), METRO France | Licence Ouverte 2.0 |
+| [La fabrique à menus](https://www.mangerbouger.fr/manger-mieux/la-fabrique-a-menus), Santé publique France | all rights reserved; non-commercial use, short extracts with credit |
+
+For the last one, Miam keeps only the title, ingredients, times and link, and reads the steps when
+you add the recipe. The first reading takes a few hours, on purpose, to go easy on the site.
+Choose the sources with `RECIPE_SOURCES` (`wikibooks,metro,mangerbouger`; empty for none).
+Other sites do not allow such a copy: Miam links to their search page, and imports the recipe
+whose link you give it.
+
 ## Places to eat
 
 - **Discover** what is around you or an address: distance, type, cuisine, diet, open now.
@@ -103,6 +120,8 @@ address service with `GEOCODER_URL`.
   back. If one person ticks an item while another rewords it, both changes are kept.
 - Neither the plan, the list nor the stock can be shared with another household.
 
+What you bought before is suggested first on the list, then common items. Tap one to add it.
+
 Offline use needs HTTPS. Signing out erases what the phone kept.
 
 ## Supplies
@@ -124,7 +143,10 @@ for leftovers; the others are our own.
 ## Meal ideas
 
 - **Suggestions** mix home and outside, each with its reasons. The rules are fixed and shown
-  on the page: no AI, no outside service.
+  on the page: no AI. At home they draw on your recipes and the public ones; outside, on your
+  places and those nearby. A place whose hours are unknown is shown as such, and comes later.
+- **Filters** by cuisine, ingredient, diet, time, distance or budget. They come before
+  everyone's preferences, for that search only. **Allergies always count.**
 - **Tastes and allergies** for each member and guest, private to the household.
 - **Votes** through a link, without an account. One "no" rules an idea out. Or spin the wheel,
   or play the ideas off two by two.
@@ -150,10 +172,11 @@ None needs an account, a key or a subscription, and Miam works without them:
 | public.opendatasoft.com | the weekly list of places in France, from OpenStreetMap | the last list stays; add places by hand |
 | data.geopf.fr | addresses in France | type addresses, or tap the map |
 | recherche-entreprises.api.gouv.fr | places that closed for good, in France | no alert from the register |
+| fr.wikibooks.org, data.gouv.fr, mangerbouger.fr | public recipes, read once a month | the last ones stay; only your own recipes |
 | tile.openstreetmap.org | the map's images | the map has no background |
 
 Each address is a setting (`PLACES_URL`, `GEOCODER_URL`, `BUSINESS_URL`, `TILE_URL`), and an
-empty one of the first three turns it off. Nutrition and seasons ship with Miam: see
+empty one of the first three turns it off. `RECIPE_SOURCES` does the same for recipes. Nutrition and seasons ship with Miam: see
 [their sources and licences](src/data/README.md). "Search the web" on a dish opens DuckDuckGo in
 your browser, only when you tap it. Importing a recipe or a link reads that page only.
 

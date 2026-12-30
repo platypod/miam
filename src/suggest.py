@@ -5,21 +5,24 @@ explain is one nobody trusts.
 """
 
 import hashlib
+import re
 from collections.abc import Iterable, Mapping
 from datetime import date
 
 import diet
 import ingredients
+import names
 import seasons
 import shopping
 
 WEIGHTS = {
     "leftover": 5, "expires": 3, "uses_soon": 3, "all_home": 3, "missing": -1,
     "likes": 1.5, "dislikes": -3, "recent": -4, "long_ago": 1, "planned": -4,
-    "check": -2, "favourite": 2, "rating": 1.5, "to_try": 1, "cuisine": 2, "near": 2, "price": 0, "new_place": -1.5,
+    "check": -2, "favourite": 2, "rating": 1.5, "to_try": 1, "cuisine": 2, "near": 2, "price": 0, "new_place": -1.5, "new_recipe": -1.5, "hours_unknown": -1,
     "in_season": 1, "out_season": -1, "dish_out": 1.5, "waiting": 1,
 }
-SHOWN = 4
+SHOWN = 6
+SHOWN_ONE_SIDE = 12  # only at home, or only outside
 
 _SWEET = {"sucre", "sucre-roux", "sucre-glace", "sucre-vanille", "miel", "sirop-d-erable", "sirop-d-agave", "chocolat-noir",
           "chocolat-au-lait", "chocolat-blanc", "pepite-de-chocolat", "confiture", "lait-concentre", "creme-de-marrons",
@@ -30,6 +33,25 @@ _SAVOURY = {"poivre", "ail", "oignon", "oignon-rouge", "oignon-nouveau", "echalo
 _NOT_A_MEAL = {"dessert", "desserts", "gâteau", "gâteaux", "goûter", "petit-déjeuner", "petit déjeuner", "boisson", "boissons",
                "cocktail", "sauce", "sauces", "apéritif", "apéro", "confiture", "biscuit", "biscuits", "cake", "breakfast", "drink", "snack"}
 _MEAL = {"plat", "plat principal", "plats", "repas", "main", "main course", "dinner", "dîner", "déjeuner", "lunch"}
+
+
+# OpenStreetMap's cuisines, as they read in a recipe's title and tags.
+_CUISINES = {
+    "french": "francaise?|french|lyonnaise?|provencale?|alsacienne?|bretonne?|bourguignonn?e?|savoyarde?|auvergnate?", "regional": "lyonnaise?|provencale?|alsacienne?|bretonne?|bourguignonn?e?|savoyarde?|auvergnate?|franc-comtoise?",
+    "pizza": "pizzas?", "burger": "burgers?|hamburgers?", "italian": "italienn?e?|italian|pizzas?|risotto|lasagnes?|gnocchis?|bolognaise|carbonara", "kebab": "kebabs?",
+    "sandwich": r"sandwich\w*|wraps?|paninis?|croque-\w+", "asian": "asiatique|asian|chinoise?|japonaise?|thaie?|thailandaise?|vietnamienn?e?|coreenn?e?|wok|curry", "crepe": "crepes?|galettes?",
+    "japanese": "japonaise?|japanese|sushis?|makis?|ramen|teriyaki|okonomiyaki", "sushi": "sushis?|makis?", "chinese": "chinoise?|chinese|cantonais", "indian": "indienn?e?|indian|curry|tikka|masala|dahl?|dhal",
+    "thai": "thaie?|thailandaise?", "vietnamese": "vietnamienn?e?|vietnamese|bo bun|pho|nems?", "korean": "coreenn?e?|korean|bibimbap", "lebanese": "libanaise?|lebanese|houmous|taboule|falafels?",
+    "turkish": "turque?|turc|turkish", "moroccan": "marocaine?|moroccan|tajine|couscous|harira", "african": "africaine?|african|ivoirienne|senegalaise|camerounais|malienne|yassa|mafe",
+    "mexican": "mexicaine?|mexican|chili|tacos?|fajitas?|guacamole|burritos?", "tacos": "tacos?", "american": "americaine?|american|burgers?", "spanish": "espagnole?|spanish|catalane?|paella|gaspacho|tortilla", "tapas": "tapas",
+    "portuguese": "portugaise?|portuguese", "greek": "grecque|greek|moussaka|tzatziki", "mediterranean": "mediterraneenn?e?|mediterranean|provencale?|grecque", "seafood": "fruits de mer|moules|crevettes?|gambas|saint-jacques|coquillages",
+    "fish": "poissons?|saumon|cabillaud|thon|truites?|sardines?|merlu|colin|dorade|lieu", "steak_house": "steaks?|entrecotes?|bavettes?|cote de boeuf", "grill": r"grille\w*|brochettes?|barbecue", "salad": "salades?|taboule",
+}
+
+
+def of_cuisine(cuisines: Iterable[str], title: str, tags: Iterable[str]) -> bool:
+    text = names.plain(" ".join([title, *tags]))
+    return any(re.search(rf"(?<![a-z])(?:{_CUISINES.get(c) or re.escape(names.plain(c))})(?![a-z])", text) for c in cuisines)
 
 
 def is_meal(tags: Iterable[str], foods: Iterable[str]) -> bool:
@@ -54,7 +76,7 @@ class Option:
 
     @property
     def home(self) -> bool:
-        return self.kind in ("recipe", "leftover")
+        return self.kind in ("recipe", "leftover", "public")
 
     def why(self, code: str, times: float = 1, **details) -> None:
         self.score += WEIGHTS.get(code, 0) * times
@@ -121,14 +143,24 @@ def season(option: Option, meal: diet.Dish, month: int) -> None:
         option.why("out_season", min(len(bad), 2), foods=sorted(bad))
 
 
-def _daily(key: str, day: date) -> float:
+def simple(size: int) -> float:
+    """Among recipes nobody here knows, the everyday ones first."""
+    return 1 if size <= 8 else 0 if size <= 12 else -1.5
+
+
+def search_words(text: str) -> list[str]:
+    """Without their plural, so that "oeufs" finds "oeuf"."""
+    return [re.sub(r"[sx]$", "", w) if len(w) > 3 else w for w in re.findall(r"[^\W_]+", names.plain(text))]
+
+
+def daily(key: str, day: date) -> float:
     """Shuffles equals, differently each day, but not at each look."""
     return hashlib.sha256(f"{day}{key}".encode()).digest()[0] / 255
 
 
 def choose(options: list[Option], day: date, shown: int = SHOWN) -> list[Option]:
     """The best ones, with home and outside both present whenever both exist."""
-    ranked = sorted(options, key=lambda o: (-(o.score + _daily(o.key, day)), o.key))
+    ranked = sorted(options, key=lambda o: (-(o.score + daily(o.key, day)), o.key))
     half = shown // 2
     home, out = [o for o in ranked if o.home], [o for o in ranked if not o.home]
     n_home = max(min(len(home), half), min(len(home), shown - len(out)))

@@ -43,10 +43,15 @@ export interface Verdict { person: string; status: 'contains' | 'check' | 'not_f
 export type Warning = Verdict | { person: string; status: 'ask' }
 export interface Reason { code: string; n?: number; foods?: string[]; people?: string[]; date?: string; metres?: number; cuisines?: string[]; portions?: number | null; frozen?: boolean; place?: string }
 export interface TonightOption {
-  key: string; kind: 'recipe' | 'leftover' | 'place'; home: boolean; title: string; recipe_id?: string | null; stock_id?: string; place_id?: string | null
+  key: string; kind: 'recipe' | 'leftover' | 'place' | 'public'; home: boolean; title: string; public_id?: string; source?: string; recipe_id?: string | null; stock_id?: string; place_id?: string | null
   servings?: number | null; cuisine?: string[]; found?: Omit<Found, 'distance' | 'open' | 'place_id' | 'kind' | 'city'>; reasons: Reason[]; warnings: Warning[]
 }
 export interface Tonight { options: TonightOption[]; more: boolean; removed: Record<string, number> }
+/** A recipe published elsewhere. `kept`: our copy of it. */
+interface PublicBase { id: string; source: string; title: string; url: string; servings: number | null; prep_minutes: number | null; cook_minutes: number | null; tags: string[]; kept: string | null }
+export interface PublicSummary extends PublicBase { reasons: Reason[]; warnings: Warning[] }
+export interface PublicRecipe extends PublicBase { lines: string[]; steps: string[]; verdicts: Verdict[] }
+export interface PublicFound { recipes: PublicSummary[]; count: number; removed: number; empty: boolean }
 export type Mark = 'yes' | 'ok' | 'no'
 interface Counted { id: string; title: string; yes: number; ok: number; no: number }
 export interface VoteState { title: string; day: string; meal: 'lunch' | 'dinner'; closes_at: string; open: boolean; options: Counted[]; voters: string[]; leading: string[] }

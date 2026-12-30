@@ -102,9 +102,10 @@ async def delete_person(person_id: UUID, household: CurrentHousehold):
 async def who_can_eat(recipe_id: UUID, household: CurrentHousehold):
     """This recipe against each profile that has an allergy or a diet."""
     async with household.tx() as conn:
-        if not await conn.fetchval("SELECT 1 FROM recipe WHERE id = $1", recipe_id):
+        title = await conn.fetchval("SELECT title FROM recipe WHERE id = $1", recipe_id)
+        if title is None:
             raise error(404, "not_found")
         lines = await conn.fetch("SELECT raw, status, food FROM ingredient WHERE recipe_id = $1 ORDER BY position", recipe_id)
         everyone = await people(conn, household)
-    meal = diet.dish(lines)
+    meal = diet.dish(lines, title)
     return [{"id": p["id"], "person": p["name"], **diet.check(meal, p)} for p in everyone if diet.needs(p)]

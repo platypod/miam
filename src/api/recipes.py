@@ -132,14 +132,18 @@ async def own_photo():
 @router.post("", status_code=201)
 async def create_recipe(body: RecipeBody, household: CurrentHousehold):
     async with own_photo(), household.tx() as conn:
-        recipe_id = await conn.fetchval(
-            "INSERT INTO recipe (household_id, created_by, title, notes, source_url, servings, "
-            "prep_minutes, cook_minutes, tags, steps, photo_id) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
-            household.id, household.account.id, *_columns(body),
-        )
-        await _write_lines(conn, household, recipe_id, body.ingredients)
-    return {"id": recipe_id}
+        return {"id": await add_recipe(conn, household, body)}
+
+
+async def add_recipe(conn: asyncpg.Connection, household: Household, body: RecipeBody) -> UUID:
+    recipe_id = await conn.fetchval(
+        "INSERT INTO recipe (household_id, created_by, title, notes, source_url, servings, "
+        "prep_minutes, cook_minutes, tags, steps, photo_id) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+        household.id, household.account.id, *_columns(body),
+    )
+    await _write_lines(conn, household, recipe_id, body.ingredients)
+    return recipe_id
 
 
 class ImportBody(BaseModel):
@@ -149,12 +153,16 @@ class ImportBody(BaseModel):
 @router.post("/import")
 async def import_recipe(body: ImportBody, household: CurrentHousehold):
     """Read a recipe page into a draft. Nothing is saved until the user does."""
+    return await read_page(body.url, household)
+
+
+async def read_page(address: str, household: Household) -> dict:
     key = str(household.account.id)
     if import_limit.blocked(key):
         raise error(429, "too_many_imports")
     import_limit.hit(key)
     try:
-        page, url = await fetch_page(body.url)
+        page, url = await fetch_page(address)
     except FetchError:
         raise error(422, "import_unreachable") from None
     draft = await run_in_threadpool(importer.draft, page, url)

@@ -5,7 +5,7 @@
 export const THEMES = ['auto', 'light', 'dark'] as const
 export const PALETTES = ['orange', 'green', 'blue', 'purple', 'grey'] as const
 export const TEXT_SIZES = ['normal', 'large', 'larger'] as const
-export const START_PAGES = ['week', 'tonight', 'shopping', 'recipes', 'places'] as const
+export const START_PAGES = ['tonight', 'week', 'shopping', 'recipes', 'places'] as const
 
 export interface Look { theme: (typeof THEMES)[number]; palette: (typeof PALETTES)[number]; text_size: (typeof TEXT_SIZES)[number]; start_page: (typeof START_PAGES)[number] }
 
@@ -34,4 +34,4 @@ export function forgetLook() {
   look = {}
   localStorage.removeItem(KEY)
 }
-export const startPage = () => `/${START_PAGES.find((p) => p === look.start_page) ?? 'week'}`
+export const startPage = () => `/${START_PAGES.find((p) => p === look.start_page) ?? 'tonight'}`

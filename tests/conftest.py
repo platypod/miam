@@ -37,6 +37,7 @@ environ.update(
     LOCAL_LOGIN="true",
     # Tests load their own places and never ask the outside.
     PLACES_URL="",
+    RECIPE_SOURCES="",
     GEOCODER_URL="",
     BUSINESS_URL="",
     DATA_DIR=tempfile.mkdtemp(prefix="miam-test-"),

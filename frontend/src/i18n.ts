@@ -1,7 +1,7 @@
 import { createI18n } from 'vue-i18n'
 
 const fr = {
-  nav: { week: 'Semaine', shopping: 'Courses', recipes: 'Recettes', places: 'Adresses', household: 'Foyer', settings: 'Réglages' },
+  nav: { ideas: 'Idées', week: 'Semaine', shopping: 'Courses', recipes: 'Recettes', places: 'Adresses', household: 'Foyer', settings: 'Réglages' },
   common: { save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', back: 'Retour', name: 'Nom', email: 'E-mail', password: 'Mot de passe', copy: 'Copier le lien', copied: 'Copié', loading: 'Chargement…', retry: 'Réessayer', share: 'Partager', saved: 'Enregistré' },
   login: {
     tagline: 'Vos repas, à la maison et au restaurant', sso: 'Se connecter avec {name}', submit: 'Se connecter',
@@ -36,6 +36,11 @@ const fr = {
   visits: {
     title: 'Visites', add: 'Ajouter une visite', date: 'Date', people: 'Personnes présentes', guests: 'Invités', guestsHint: 'Ana, Bo', with: 'Avec {names}', dishes: 'Plats', dish: 'Plat', addDish: 'Ajouter un plat', price: 'Prix (€)', total: 'Total payé (€)', sum: 'Total : {sum}', confirmDelete: 'Supprimer cette visite ?',
   },
+  publicRecipes: {
+    mine: 'Mes recettes', title: 'Découvrir', search: 'Plat ou ingrédient', kinds: { meal: 'Plats', starter: 'Entrées', dessert: 'Desserts', any: 'Tout' }, quick: '30 min au plus', count: 'Aucune recette. | {n} recette. | {n} recettes.', removed: "{n} recette masquée pour une allergie ou un régime. | {n} recettes masquées pour une allergie ou un régime.",
+    keep: 'Ajouter à mes recettes', kept: 'Dans mes recettes', more: 'Voir plus', empty: "Les recettes sont en cours de chargement. Revenez dans quelques minutes.", stepsLater: "Les étapes seront lues sur le site au moment de l'ajout.", from: 'Source : {source}', elsewhere: "Chercher sur d'autres sites", elsewhereHelp: "Ces sites s'ouvrent à part. Pour importer une recette, copiez son lien dans « Ajouter », ou partagez la page vers Miam.",
+    sources: { wikibooks: 'Wikibooks', metro: 'METRO', mangerbouger: 'Manger Bouger' }, credits: { wikibooks: 'Livre de cuisine de Wikibooks, licence CC BY-SA 4.0', metro: 'METRO France, Licence Ouverte 2.0', mangerbouger: 'mangerbouger.fr, droits réservés Santé publique France' },
+  },
   discover: {
     title: 'Découvrir', aroundMe: 'Autour de moi', orAddress: 'Ou autour de', around: 'Autour de : {where}', aroundYou: 'Autour de votre position', radius: 'Distance', kind: 'Type', all: 'Tous', vegetarian: 'Végétarien', vegan: 'Végan', count: 'Aucun lieu. | {n} lieu. | {n} lieux.',
     partial: "Les lieux dont l'information manque ne sont pas affichés.", keep: 'Enregistrer', saved: 'Enregistrée', source: 'Données :',
@@ -54,7 +59,7 @@ const fr = {
     listFollows: 'Ses ingrédients sont sur la liste de courses : elle suivra vos changements, sauf pour ce qui est déjà acheté.',
   },
   shopping: {
-    title: 'Courses', add: 'Ajouter à la liste', hint: 'Lait, 6 œufs…', empty: 'La liste est vide.', allDone: 'Tous les articles sont dans le panier.', basket: 'Dans le panier', clear: 'Vider',
+    title: 'Courses', add: 'Ajouter à la liste', hint: 'Lait, 6 œufs…', empty: 'La liste est vide.', allDone: 'Tous les articles sont dans le panier.', basket: 'Dans le panier', clear: 'Vider', suggestions: 'Suggestions', past: 'Déjà achetés', common: 'Articles courants', more: 'Voir toutes les suggestions', fewer: 'Réduire', removed: 'Terminé',
     fromPlan: "Ajouter les ingrédients de {n} plat prévu | Ajouter les ingrédients de {n} plats prévus", plan: 'Ingrédients du menu', until: "Repas d'aujourd'hui au", untick: 'Décochez ce que vous avez déjà.', nothing: "Aucun plat prévu à ajouter jusqu'à cette date.", noIngredients: 'Sans ingrédients notés : {titles}.', save: 'Ajouter {n} article | Ajouter {n} articles',
   },
   stock: {
@@ -66,16 +71,17 @@ const fr = {
     title: 'Plat cuisiné : {title}', button: 'Marquer comme cuisiné', ask: 'Cuisiné', eaten: 'Terminé', done: 'Fait', leftovers: 'Portions restantes', fridge: 'Réfrigérateur (3 jours)', finished: 'Ingrédients terminés', help: 'Proposition de Miam, à corriger si besoin.', left: 'il en reste {amount} environ',
   },
   tonight: {
-    title: 'Idées de repas', idea: 'Voir des idées de repas', home: 'À la maison', out: 'Au restaurant', where: { any: 'Les deux', home: 'À la maison', out: 'Au restaurant' }, who: 'Convives', limits: 'Temps, distance, budget', time: 'Temps maximum', budget: 'Par personne', locate: 'Chercher aussi à proximité',
-    unfilled: 'Allergies non renseignées : {names}. Miam ne peut pas en tenir compte.', already: 'Déjà au menu : {titles}.', eat: 'Choisir', compare: 'Comparer', listed: 'Sélectionné', decide: 'Comparer les {n} idées', others: 'Autres idées', restart: 'Revenir aux premières idées',
-    nothing: 'Rien à proposer. Ajoutez des recettes ou des adresses, ou élargissez les limites.', noMore: "Aucune autre idée.", removedTitle: 'Non proposés :', rules: 'Comment Miam choisit', rulesHelp: "Chaque idée gagne ou perd des points. Miam montre les meilleures, avec toujours au moins un repas à la maison et un restaurant quand les deux existent. À égalité, l'ordre change chaque jour.",
+    title: 'Idées de repas', idea: 'Voir des idées de repas', home: 'À la maison', out: 'Au restaurant', where: { any: 'Les deux', home: 'À la maison', out: 'Au restaurant' }, who: 'Convives', filters: 'Filtres', time: 'Temps maximum', budget: 'Par personne', locate: 'Chercher aussi à proximité',
+    unfilled: 'Allergies non renseignées : {names}. Miam ne peut pas en tenir compte.', already: 'Déjà au menu : {titles}.', eat: 'Choisir', compare: 'Comparer', listed: 'Sélectionné', decide: 'Comparer les {n} idées', others: "Voir plus d'idées",
+    overHelp: 'Les choix suivants passent avant les préférences des convives, pour cette recherche seulement. Les allergies sont toujours prises en compte.', diet: 'Régime pour tous', eachDiet: 'Celui de chacun', with: 'Avec un de ces ingrédients (à la maison)', no_tastes: 'Ignorer les goûts de chacun', no_diets: 'Ignorer les régimes de chacun', known: 'Seulement mes recettes et mes adresses', reset: 'Réinitialiser les filtres', chosenDiet: 'Régime choisi',
+    nothing: 'Rien à proposer. Ajoutez des recettes ou des adresses, ou élargissez les limites.', removedTitle: 'Non proposés :', rules: 'Comment Miam choisit', rulesHelp: "Chaque idée gagne ou perd des points. Miam montre les meilleures, avec toujours au moins un repas à la maison et un restaurant quand les deux existent. À égalité, l'ordre change chaque jour.",
     why: {
       in_season: 'de saison : {foods}', out_season: 'hors saison : {foods}', dish_out: 'goûté au restaurant ({place}), jamais cuisiné', waiting: 'à essayer depuis le {date}',
       leftover: 'restes à finir', expires: 'à consommer rapidement', uses_soon: 'à consommer rapidement : {foods}', all_home: 'tous les ingrédients sont chez vous', missing: '{n} ingrédient à acheter ({foods}) | {n} ingrédients à acheter ({foods}…)', minutes: '{n}', minutes_unknown: 'durée inconnue', likes: '{people} aime : {foods}', dislikes: "{people} n'aime pas : {foods}",
-      recent: 'mangé le {date}', long_ago: 'pas mangé depuis le {date}', planned: 'déjà prévu le {date}', open: 'ouvert', hours_unknown: 'horaires inconnus', near: 'à {distance}', cuisine: 'cuisine aimée : {cuisines}', diet_unknown: 'plats végétariens non confirmés', favourite: 'favorite', rating: 'noté {n}/5', to_try: 'à essayer', price: 'environ {n} par personne', price_unknown: 'prix inconnu', new_place: 'nouvelle adresse',
+      recent: 'mangé le {date}', long_ago: 'pas mangé depuis le {date}', planned: 'déjà prévu le {date}', open: 'ouvert', hours_unknown: 'horaires inconnus', near: 'à {distance}', cuisine: 'cuisine aimée : {cuisines}', diet_unknown: 'plats végétariens non confirmés', favourite: 'favorite', rating: 'noté {n}/5', to_try: 'à essayer', price: 'environ {n} par personne', price_unknown: 'prix inconnu', new_place: 'nouvelle adresse', new_recipe: 'nouvelle recette',
     },
-    removed: { gone: '{n} peut-être fermé définitivement | {n} peut-être fermés définitivement', allergy: '{n} pour une allergie ou un régime', not_a_meal: '{n} dessert ou goûter (étiquette « plat » pour le proposer) | {n} desserts ou goûters (étiquette « plat » pour les proposer)', time: '{n} trop long | {n} trop longs', far: '{n} trop loin', closed: '{n} fermé | {n} fermés', budget: '{n} trop cher | {n} trop chers' },
-    rule: { in_season: 'Par aliment de saison (deux au plus)', out_season: 'Par aliment hors saison (deux au plus)', dish_out: 'Goûté au restaurant, jamais cuisiné', waiting: 'À essayer depuis plus de six mois', leftover: 'Restes', expires: 'À consommer demain au plus tard', uses_soon: 'Par aliment à consommer rapidement', all_home: 'Tous les ingrédients sont chez vous', missing: 'Par ingrédient à acheter', likes: 'Par aliment aimé', dislikes: "Par personne qui n'aime pas", recent: 'Mangé ces derniers jours', long_ago: 'Pas mangé depuis six semaines', planned: 'Déjà prévu cette semaine', check: 'Allergie à vérifier', favourite: 'Adresse favorite', rating: 'Note au-dessus de 3 (en dessous : retiré)', to_try: 'Adresse à essayer', cuisine: 'Cuisine aimée', near: 'À proximité', new_place: 'Adresse que vous ne connaissez pas' },
+    removed: { not_asked: '{n} sans rapport avec vos filtres', gone: '{n} peut-être fermé définitivement | {n} peut-être fermés définitivement', allergy: '{n} pour une allergie ou un régime', not_a_meal: '{n} dessert ou goûter (étiquette « plat » pour le proposer) | {n} desserts ou goûters (étiquette « plat » pour les proposer)', time: '{n} trop long | {n} trop longs', far: '{n} trop loin', closed: '{n} fermé | {n} fermés', budget: '{n} trop cher | {n} trop chers' },
+    rule: { in_season: 'Par aliment de saison (deux au plus)', out_season: 'Par aliment hors saison (deux au plus)', dish_out: 'Goûté au restaurant, jamais cuisiné', waiting: 'À essayer depuis plus de six mois', leftover: 'Restes', expires: 'À consommer demain au plus tard', uses_soon: 'Par aliment à consommer rapidement', all_home: 'Tous les ingrédients sont chez vous', missing: 'Par ingrédient à acheter', likes: 'Par aliment aimé', dislikes: "Par personne qui n'aime pas", recent: 'Mangé ces derniers jours', long_ago: 'Pas mangé depuis six semaines', planned: 'Déjà prévu cette semaine', check: 'Allergie à vérifier', favourite: 'Adresse favorite', rating: 'Note au-dessus de 3 (en dessous : retiré)', to_try: 'Adresse à essayer', cuisine: 'Cuisine aimée', near: 'À proximité', new_place: 'Adresse que vous ne connaissez pas', new_recipe: 'Recette que vous ne connaissez pas', hours_unknown: 'Horaires inconnus' },
   },
   season: { filter: 'De saison', now: 'En {month} : {foods}.', good: 'De saison en {month} : {foods}.', bad: 'Hors saison en {month} : {foods}.' },
   nutrition: {
@@ -140,7 +146,7 @@ import_unreachable: "Impossible d'ouvrir cette page. Vérifiez le lien, ou saisi
 }
 
 const en: typeof fr = {
-  nav: { week: 'Week', shopping: 'Shopping', recipes: 'Recipes', places: 'Places', household: 'Household', settings: 'Settings' },
+  nav: { ideas: 'Ideas', week: 'Week', shopping: 'Shopping', recipes: 'Recipes', places: 'Places', household: 'Household', settings: 'Settings' },
   common: { save: 'Save', cancel: 'Cancel', delete: 'Delete', back: 'Back', name: 'Name', email: 'Email', password: 'Password', copy: 'Copy link', copied: 'Copied', loading: 'Loading…', retry: 'Try again', share: 'Share', saved: 'Saved' },
   login: {
     tagline: 'Your meals, at home and eating out', sso: 'Sign in with {name}', submit: 'Sign in',
@@ -175,6 +181,11 @@ const en: typeof fr = {
   visits: {
     title: 'Visits', add: 'Add a visit', date: 'Date', people: 'People present', guests: 'Guests', guestsHint: 'Ana, Bo', with: 'With {names}', dishes: 'Dishes', dish: 'Dish', addDish: 'Add a dish', price: 'Price (€)', total: 'Total paid (€)', sum: 'Total: {sum}', confirmDelete: 'Delete this visit?',
   },
+  publicRecipes: {
+    mine: 'My recipes', title: 'Discover', search: 'Dish or ingredient (in French)', kinds: { meal: 'Main dishes', starter: 'Starters', dessert: 'Desserts', any: 'All' }, quick: '30 min at most', count: 'No recipe. | {n} recipe. | {n} recipes.', removed: '{n} recipe hidden for an allergy or a diet. | {n} recipes hidden for an allergy or a diet.',
+    keep: 'Add to my recipes', kept: 'In my recipes', more: 'See more', empty: 'The recipes are being loaded. Come back in a few minutes.', stepsLater: 'The steps will be read on the site when you add it.', from: 'Source: {source}', elsewhere: 'Search other sites', elsewhereHelp: 'These sites open separately. To import a recipe, copy its link into “Add”, or share the page to Miam.',
+    sources: { wikibooks: 'Wikibooks', metro: 'METRO', mangerbouger: 'Manger Bouger' }, credits: { wikibooks: 'Livre de cuisine by Wikibooks, CC BY-SA 4.0', metro: 'METRO France, Licence Ouverte 2.0', mangerbouger: 'mangerbouger.fr, all rights reserved Santé publique France' },
+  },
   discover: {
     title: 'Discover', aroundMe: 'Around me', orAddress: 'Or around', around: 'Around: {where}', aroundYou: 'Around your position', radius: 'Distance', kind: 'Type', all: 'All', vegetarian: 'Vegetarian', vegan: 'Vegan', count: 'No places. | {n} place. | {n} places.',
     partial: 'Places with that information missing are not shown.', keep: 'Keep', saved: 'Saved', source: 'Data:',
@@ -193,7 +204,7 @@ const en: typeof fr = {
     listFollows: 'Its ingredients are on the shopping list, which will follow your changes, except for what is already bought.',
   },
   shopping: {
-    title: 'Shopping', add: 'Add to the list', hint: 'Milk, 6 eggs…', empty: 'The list is empty.', allDone: 'Everything is in the basket.', basket: 'In the basket', clear: 'Empty',
+    title: 'Shopping', add: 'Add to the list', hint: 'Milk, 6 eggs…', empty: 'The list is empty.', allDone: 'Everything is in the basket.', basket: 'In the basket', clear: 'Empty', suggestions: 'Suggestions', past: 'Bought before', common: 'Common items', more: 'See all suggestions', fewer: 'Show fewer', removed: 'Done',
     fromPlan: 'Add the ingredients of {n} planned dish | Add the ingredients of {n} planned dishes', plan: 'Ingredients for the plan', until: 'Meals from today until', untick: 'Untick what you already have.', nothing: 'No planned dish to add until that date.', noIngredients: 'No ingredients written: {titles}.', save: 'Add {n} item | Add {n} items',
   },
   stock: {
@@ -205,16 +216,17 @@ const en: typeof fr = {
     title: 'Dish cooked: {title}', button: 'Mark as cooked', ask: 'Cooked', eaten: 'Finished', done: 'Done', leftovers: 'Portions left', fridge: 'Fridge (3 days)', finished: 'Finished ingredients', help: 'Suggested by Miam, correct it if needed.', left: 'about {amount} left',
   },
   tonight: {
-    title: 'Meal ideas', idea: 'See meal ideas', home: 'At home', out: 'Eating out', where: { any: 'Both', home: 'At home', out: 'Eating out' }, who: 'People eating', limits: 'Time, distance, budget', time: 'Time at most', budget: 'Each', locate: 'Also search nearby',
-    unfilled: 'Allergies not filled in: {names}. Miam cannot take them into account.', already: 'Already planned: {titles}.', eat: 'Choose', compare: 'Compare', listed: 'Selected', decide: 'Compare the {n} ideas', others: 'Other ideas', restart: 'Back to the first ones',
-    nothing: 'Nothing to suggest. Add recipes or places, or widen the limits.', noMore: 'No other idea.', removedTitle: 'Not suggested:', rules: 'How Miam chooses', rulesHelp: 'Each idea wins or loses points. Miam shows the best ones, always with at least one meal at home and one restaurant when both exist. When level, the order changes every day.',
+    title: 'Meal ideas', idea: 'See meal ideas', home: 'At home', out: 'Eating out', where: { any: 'Both', home: 'At home', out: 'Eating out' }, who: 'People eating', filters: 'Filters', time: 'Time at most', budget: 'Each', locate: 'Also search nearby',
+    unfilled: 'Allergies not filled in: {names}. Miam cannot take them into account.', already: 'Already planned: {titles}.', eat: 'Choose', compare: 'Compare', listed: 'Selected', decide: 'Compare the {n} ideas', others: 'More ideas',
+    overHelp: "These choices come before people's preferences, for this search only. Allergies always count.", diet: 'Diet for everyone', eachDiet: "Each person's own", with: 'With one of these ingredients (at home)', no_tastes: "Ignore everyone's tastes", no_diets: "Ignore everyone's diets", known: 'Only my recipes and places', reset: 'Reset the filters', chosenDiet: 'Chosen diet',
+    nothing: 'Nothing to suggest. Add recipes or places, or widen the limits.', removedTitle: 'Not suggested:', rules: 'How Miam chooses', rulesHelp: 'Each idea wins or loses points. Miam shows the best ones, always with at least one meal at home and one restaurant when both exist. When level, the order changes every day.',
     why: {
       in_season: 'in season: {foods}', out_season: 'out of season: {foods}', dish_out: 'tasted at {place}, never cooked', waiting: 'to try since {date}',
       leftover: 'leftovers to finish', expires: 'eat soon', uses_soon: 'uses food to eat soon: {foods}', all_home: 'everything is at home', missing: '{n} ingredient to buy ({foods}) | {n} ingredients to buy ({foods}…)', minutes: '{n}', minutes_unknown: 'time unknown', likes: '{people} likes: {foods}', dislikes: '{people} dislikes: {foods}',
-      recent: 'eaten on {date}', long_ago: 'not eaten since {date}', planned: 'already planned on {date}', open: 'open', hours_unknown: 'hours unknown', near: '{distance} away', cuisine: 'favourite cuisine: {cuisines}', diet_unknown: 'vegetarian dishes not confirmed', favourite: 'favourite', rating: 'rated {n}/5', to_try: 'to try', price: 'about {n} each', price_unknown: 'price unknown', new_place: 'new place',
+      recent: 'eaten on {date}', long_ago: 'not eaten since {date}', planned: 'already planned on {date}', open: 'open', hours_unknown: 'hours unknown', near: '{distance} away', cuisine: 'favourite cuisine: {cuisines}', diet_unknown: 'vegetarian dishes not confirmed', favourite: 'favourite', rating: 'rated {n}/5', to_try: 'to try', price: 'about {n} each', price_unknown: 'price unknown', new_place: 'new place', new_recipe: 'new recipe',
     },
-    removed: { gone: '{n} maybe closed for good', allergy: '{n} for an allergy or a diet', not_a_meal: '{n} dessert or snack (tag it “main” to include it) | {n} desserts or snacks (tag them “main” to include them)', time: '{n} too long', far: '{n} too far', closed: '{n} closed', budget: '{n} too expensive' },
-    rule: { in_season: 'Per food in season (two at most)', out_season: 'Per food out of season (two at most)', dish_out: 'Tasted eating out, never cooked', waiting: 'To try for over six months', leftover: 'Leftovers', expires: 'To finish by tomorrow', uses_soon: 'Per food to eat soon', all_home: 'Everything is at home', missing: 'Per ingredient to buy', likes: 'Per food someone likes', dislikes: 'Per person who dislikes it', recent: 'Eaten in the last few days', long_ago: 'Not eaten for six weeks', planned: 'Already planned this week', check: 'Allergy to check', favourite: 'Favourite place', rating: 'Rating above 3 (below: taken away)', to_try: 'Place to try', cuisine: 'Favourite cuisine', near: 'Very close', new_place: 'Place you do not know' },
+    removed: { not_asked: '{n} outside your filters', gone: '{n} maybe closed for good', allergy: '{n} for an allergy or a diet', not_a_meal: '{n} dessert or snack (tag it “main” to include it) | {n} desserts or snacks (tag them “main” to include them)', time: '{n} too long', far: '{n} too far', closed: '{n} closed', budget: '{n} too expensive' },
+    rule: { in_season: 'Per food in season (two at most)', out_season: 'Per food out of season (two at most)', dish_out: 'Tasted eating out, never cooked', waiting: 'To try for over six months', leftover: 'Leftovers', expires: 'To finish by tomorrow', uses_soon: 'Per food to eat soon', all_home: 'Everything is at home', missing: 'Per ingredient to buy', likes: 'Per food someone likes', dislikes: 'Per person who dislikes it', recent: 'Eaten in the last few days', long_ago: 'Not eaten for six weeks', planned: 'Already planned this week', check: 'Allergy to check', favourite: 'Favourite place', rating: 'Rating above 3 (below: taken away)', to_try: 'Place to try', cuisine: 'Favourite cuisine', near: 'Very close', new_place: 'Place you do not know', new_recipe: 'Recipe you do not know', hours_unknown: 'Hours unknown' },
   },
   season: { filter: 'In season', now: 'In {month}: {foods}.', good: 'In season in {month}: {foods}.', bad: 'Out of season in {month}: {foods}.' },
   nutrition: {

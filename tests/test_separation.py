@@ -75,6 +75,9 @@ HOUSEHOLD_ROUTES = {
     ("DELETE", "/api/h/{household_id}/people/{person_id}"): None,
     ("GET", "/api/h/{household_id}/recipes/{recipe_id}/people"): None,
     ("GET", "/api/h/{household_id}/tonight/rules"): None,
+    ("POST", "/api/h/{household_id}/public-recipes"): {},
+    ("GET", "/api/h/{household_id}/public-recipes/{public_id}"): None,
+    ("POST", "/api/h/{household_id}/public-recipes/{public_id}/keep"): None,
     ("POST", "/api/h/{household_id}/tonight"): {"at": "2026-01-01T19:00:00+01:00"},
     ("GET", "/api/h/{household_id}/votes"): None,
     ("POST", "/api/h/{household_id}/votes"): {"title": "Hacked", "day": "2026-01-01", "meal": "lunch", "options": [
@@ -156,7 +159,7 @@ async def world(app, provider):
         "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
                 "place_id": place, "closed_id": closed, "visit_id": visit, "dish_id": dish, "photo_id": photo,
-                "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote,
+                "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote, "public_id": str(uuid.uuid4()),
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 
@@ -192,7 +195,7 @@ async def snapshot(owner, w):
                           ("plan_entry", "household_id"), ("shopping_item", "household_id"),
                           ("shopping_need", "household_id"), ("stock_item", "household_id"),
                           ("person", "household_id"), ("vote", "household_id"), ("vote_option", "household_id"),
-                          ("ballot", "household_id")]:
+                          ("ballot", "household_id"), ("usual_item", "household_id")]:
         rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
         out[table] = sorted(str(dict(r)) for r in rows)
     out["closed_days"] = [dict(r) for r in await owner.fetch(
@@ -237,7 +240,7 @@ async def test_changes_cannot_reach_another_household(world, owner):
         {"type": "plan.edit", "servings": 9, "title": "Hacked", **entry}, {"type": "plan.delete", **entry},
         {"type": "plan.cooked", "cooked": True, "entry": ids["entry_id"]},
         {"type": "stock.set", "name": "Hacked", "stock": ids["stock_id"]},
-        {"type": "stock.remove", "stock": ids["stock_id"]},
+        {"type": "stock.remove", "stock": ids["stock_id"]}, {"type": "usual.forget", "key": "secret cheese"},
         {"type": "plan.add", "kind": "recipe", "recipe_id": ids["recipe_id"], **entry, "entry": str(uuid.uuid4())},
         {"type": "plan.add", "kind": "place", "place_id": ids["place_id"], **entry, "entry": str(uuid.uuid4())},
     ]

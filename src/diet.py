@@ -74,7 +74,8 @@ class Dish:
     empty: bool = True
 
 
-def dish(lines: Iterable[Mapping]) -> Dish:
+def dish(lines: Iterable[Mapping], title: str = "") -> Dish:
+    """`title` counts too: lists forget the obvious ("Gâteau aux noix", without the walnuts)."""
     out = Dish()
     for line in lines:
         if line["status"] == "heading":
@@ -98,6 +99,15 @@ def dish(lines: Iterable[Mapping]) -> Dish:
             out.may.setdefault(code, []).append(raw)
         for f in named | ({food} if food else set()):
             out.lines.setdefault(f, []).append(raw)
+    if out.empty or ingredients.substitute(title):
+        return out
+    said = _KNOB.sub(" ", _WITHOUT.sub(" ", names.plain(title)))
+    named = ingredients.mentioned(said) - set(out.lines)
+    codes = {code for code, pattern in _SAID_RE.items() if pattern.search(said)}
+    for code in codes.union(*(contents(f)[0] for f in named)) - set(out.contains):
+        out.contains[code] = [title]
+    for f in named:
+        out.lines[f] = [title]
     return out
 
 

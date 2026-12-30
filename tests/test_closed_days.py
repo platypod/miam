@@ -111,7 +111,7 @@ async def test_limits(two, owner):
 async def test_preferences(two):
     (ana, *_), (ben, *_) = two
     before = await ok(ana.get("/api/me"))
-    assert [before[k] for k in ("theme", "palette", "text_size", "start_page")] == ["auto", "orange", "normal", "week"]
+    assert [before[k] for k in ("theme", "palette", "text_size", "start_page")] == ["auto", "orange", "normal", "tonight"]
     after = await ok(ana.patch("/api/me", json={"theme": "dark", "palette": "blue"}))
     assert after == {**before, "theme": "dark", "palette": "blue"} == await ok(ana.get("/api/me"))
     assert (await ok(ben.get("/api/me")))["theme"] == "auto"

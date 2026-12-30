@@ -24,6 +24,8 @@ const router = createRouter({
     { path: '/stock', component: () => import('./pages/StockPage.vue') },
     { path: '/shopping/plan', component: () => import('./pages/ShoppingPlanPage.vue') },
     { path: '/recipes', component: () => import('./pages/RecipesPage.vue') },
+    { path: '/recipes/discover', component: () => import('./pages/RecipeDiscoverPage.vue') },
+    { path: '/recipes/discover/:id', component: () => import('./pages/PublicRecipePage.vue') },
     { path: '/recipes/new', component: () => import('./pages/RecipeEditPage.vue') },
     { path: '/recipes/:id', component: () => import('./pages/RecipePage.vue') },
     { path: '/recipes/:id/cook', component: () => import('./pages/CookPage.vue') },
@@ -59,7 +61,8 @@ router.beforeEach(async (to) => {
   const next = pendingOr('')
   if (next && next !== to.path) return next
   if (!active.value && !to.meta.alone) return '/welcome'
-  if (to.path === '/') return { path: startPage(), replace: true }
+  // Meal ideas need the network, the week does not.
+  if (to.path === '/') return { path: navigator.onLine === false && startPage() === '/tonight' ? '/week' : startPage(), replace: true }
 })
 
 function pendingOr(fallback: string): string {

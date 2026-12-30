@@ -14,7 +14,8 @@ from starlette.middleware.sessions import SessionMiddleware
 import closures
 import db
 import osm
-from api import auth, households, people, photos, places, recipes, tonight, votes, week
+import public_recipes
+from api import auth, discover, households, people, photos, places, recipes, tonight, votes, week
 from api.deps import current_account
 from config import settings
 
@@ -47,7 +48,8 @@ async def lifespan(_: FastAPI):
     await db.connect()
     if await auth.setup_required():
         log.warning("No account yet. Open %s and use setup code: %s", settings.public_url, auth.setup_code)
-    refreshers = [asyncio.create_task(osm.keep_fresh()), asyncio.create_task(closures.keep_fresh())]
+    refreshers = [asyncio.create_task(osm.keep_fresh()), asyncio.create_task(closures.keep_fresh()),
+                  asyncio.create_task(public_recipes.keep_fresh())]
     yield
     for refresher in refreshers:
         refresher.cancel()
@@ -114,6 +116,7 @@ app.include_router(photos.router)
 app.include_router(week.router)
 app.include_router(people.router)
 app.include_router(tonight.router)
+app.include_router(discover.router)
 app.include_router(votes.router)
 app.include_router(votes.link_router)
 

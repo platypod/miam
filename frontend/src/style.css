@@ -47,7 +47,7 @@ button:disabled { opacity: .55; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .token { word-break: break-all; user-select: all; font-family: ui-monospace, monospace; font-size: .85rem; }
 nav.tabs { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-nav.tabs a { flex: 1; max-width: 200px; min-height: 56px; display: grid; place-content: center; justify-items: center; font-size: .85rem; color: var(--soft); text-decoration: none; }
+nav.tabs a { flex: 1; max-width: 200px; min-height: 56px; display: grid; place-content: center; justify-items: center; font-size: min(.85rem, 3.4vw); color: var(--soft); text-decoration: none; }
 nav.tabs a.router-link-active { color: var(--accent); font-weight: 700; }
 .block { display: block; }
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end; }
@@ -150,3 +150,9 @@ fieldset.card { padding: 12px 16px 14px; }
 [data-palette="blue"] { --dot: #2563eb; }
 [data-palette="purple"] { --dot: #9333ea; }
 [data-palette="grey"] { --dot: #78716c; }
+.usual .chips { margin-top: 8px; }
+.usual p { margin: 12px 0 0; display: flex; justify-content: space-between; align-items: center; }
+.usual button { overflow-wrap: anywhere; text-align: left; }
+button.link { background: none; border: 0; color: var(--accent); padding: 8px 0; min-height: 40px; font-weight: 400; text-decoration: underline; }
+details.inner { margin: 12px 0; }
+details.inner > .chips { margin-top: 10px !important; }

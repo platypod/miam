@@ -22,8 +22,8 @@ export function toggle(c: Candidate) {
   else if (shortlist.list.length < MAX && !shortlist.list.some((x) => x.title.toLowerCase() === c.title.toLowerCase())) shortlist.list.push(c)
 }
 
-/** A place we do not have yet has no id: it goes on the plan as words. */
-export const asCandidate = ({ key, kind, title, recipe_id, place_id, stock_id }: TonightOption): Candidate => ({ key, kind: kind === 'place' && !place_id ? 'text' : kind, title, recipe_id, place_id, stock_id })
+/** A place or a public recipe we do not have yet has no id: it goes on the plan as words. */
+export const asCandidate = ({ key, kind, title, recipe_id, place_id, stock_id }: TonightOption): Candidate => ({ key, kind: kind === 'public' || (kind === 'place' && !place_id) ? 'text' : kind, title, recipe_id, place_id, stock_id })
 
 export function planned(c: Omit<Candidate, 'key'>, day: string, meal: Meal, servings?: number): Action {
   const gone = (c.kind === 'recipe' && !c.recipe_id) || (c.kind === 'place' && !c.place_id) // deleted since
@@ -33,6 +33,9 @@ export function planned(c: Omit<Candidate, 'key'>, day: string, meal: Meal, serv
     ...(c.kind === 'leftover' && c.stock_id ? { stock: c.stock_id } : {}), ...(c.kind === 'recipe' && servings ? { servings } : {}),
   }
 }
+
+/** Copies a public recipe among ours. The same one when it is there already. */
+export const keepRecipe = async (id: string) => (await api<{ id: string }>('POST', here(`/public-recipes/${id}/keep`))).id
 
 /** Saves a place known to OpenStreetMap among ours. */
 export async function keepPlace(p: Omit<Found, 'distance' | 'open' | 'place_id' | 'kind' | 'city'>): Promise<string> {

@@ -15,7 +15,7 @@ const detail = (list: Verdict['contains']) => list.map((w) => `${what(w)} (${w.b
     <li v-for="w in list" :key="w.person" :class="`is-${w.status}`">
       <template v-if="w.status === 'ask'">{{ $t('verdict.ask', { name: w.person }) }}</template>
       <template v-else>
-        <strong>{{ w.person }}</strong> :
+        <strong>{{ w.person || $t('tonight.chosenDiet') }}</strong> :
         <template v-if="w.contains.length">{{ $t('verdict.contains', { what: detail(w.contains) }) }}</template>
         <template v-else-if="w.status === 'not_found'">{{ $t('verdict.not_found') }}</template>
         <template v-if="w.check.length"> {{ $t('verdict.check', { what: detail(w.check) }) }}</template>

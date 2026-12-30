@@ -25,6 +25,8 @@ router = APIRouter(prefix="/api/h/{household_id}")
 
 PAST_DAYS = 60
 MAX_ITEMS = 1000
+USUAL = 100  # suggested, on the phone
+MAX_USUAL = 500  # remembered
 LEFTOVER_DAYS = 3  # sante.fr: home-made leftovers, in the fridge
 FREEZER_DAYS = 90
 
@@ -64,6 +66,11 @@ class ItemDelete(Change):
 class ItemClear(Change):
     type: Literal["item.clear"]
     items: Annotated[list[UUID], Field(max_length=MAX_ITEMS)]
+
+
+class UsualForget(Change):
+    type: Literal["usual.forget"]
+    key: Words
 
 
 class PlanAdd(Change):
@@ -129,7 +136,7 @@ class StockRemove(Change):
 
 
 ANY_CHANGE = TypeAdapter(Annotated[
-    ItemAdd | ItemTick | ItemName | ItemDelete | ItemClear | PlanAdd | PlanEdit | PlanDelete
+    ItemAdd | ItemTick | ItemName | ItemDelete | ItemClear | UsualForget | PlanAdd | PlanEdit | PlanDelete
     | PlanCooked | StockAdd | StockSet | StockRemove,
     Field(discriminator="type"),
 ])
@@ -176,7 +183,12 @@ async def _state(conn: asyncpg.Connection, household: Household) -> dict:
         "       r.id AS recipe_id, s.portions "
         "FROM stock_item s LEFT JOIN recipe r ON r.id = s.recipe_id "
         "WHERE s.household_id = $1 ORDER BY s.expires_on NULLS LAST, s.created_at, s.id", household.id)
+    # Bought often, and lately: once last week is worth as much as four times a season ago.
+    usual = await conn.fetch(
+        "SELECT key, name, food FROM usual_item WHERE household_id = $1 "
+        "ORDER BY times / (1 + extract(epoch FROM now() - last_at) / 2592000) DESC, key LIMIT $2", household.id, USUAL)
     return {
+        "usual": [dict(u) for u in usual],
         "stock": [dict(s) for s in stock],
         "entries": [dict(e) for e in entries],
         "items": [
@@ -218,6 +230,21 @@ async def _corrections(conn: asyncpg.Connection, household: Household) -> dict[s
         "SELECT phrase, food FROM food_correction WHERE household_id = $1", household.id)}
 
 
+async def _remember(conn: asyncpg.Connection, household: Household, name: str, food: str | None, again: bool = True) -> None:
+    """What people buy, to suggest it next time. "12 œufs" and "6 œufs" are one thing: the last words stay."""
+    known = ingredients.foods().get(food)
+    key = ingredients.phrase_key(ingredients.read(name).phrase if name else known.fr if known else "") or name.lower()
+    if not key:
+        return
+    await conn.execute(
+        "INSERT INTO usual_item AS u (household_id, key, name, food) VALUES ($1, $2, $3, $4) ON CONFLICT (household_id, key) "
+        "DO UPDATE SET name = coalesce(nullif(excluded.name, ''), u.name), food = excluded.food, times = u.times + $5, last_at = now()",
+        household.id, key, name, food, int(again))
+    await conn.execute(
+        "DELETE FROM usual_item WHERE household_id = $1 AND key IN "
+        "(SELECT key FROM usual_item WHERE household_id = $1 ORDER BY last_at DESC, key OFFSET $2)", household.id, MAX_USUAL)
+
+
 async def _bought(conn: asyncpg.Connection, household: Household, item: asyncpg.Record) -> None:
     """A ticked item reaches the stock, if it is a food we know."""
     food = item["food"]
@@ -246,16 +273,19 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
             if await conn.fetchval("SELECT count(*) FROM shopping_item WHERE household_id = $1", h) >= MAX_ITEMS:
                 raise Refused
             food = ingredients.read(c.name, await _corrections(conn, household)).food
-            await conn.execute(
+            added = await conn.fetchval(
                 "INSERT INTO shopping_item (household_id, id, name, food, aisle, manual) "
-                "VALUES ($1, $2, $3, $4, $5, true) ON CONFLICT (household_id, id) DO NOTHING",
+                "VALUES ($1, $2, $3, $4, $5, true) ON CONFLICT (household_id, id) DO NOTHING RETURNING true",
                 h, c.item, c.name, food, ingredients.foods()[food].aisle if food else "other",
             )
+            if added:
+                await _remember(conn, household, c.name, food)
         case ItemTick():
             item = await conn.fetchrow(
                 "UPDATE shopping_item SET done = $3 WHERE household_id = $1 AND id = $2 AND done <> $3 "
-                "RETURNING id, name, food", h, c.item, c.done)
+                "RETURNING id, name, food, manual", h, c.item, c.done)
             if item and c.done:
+                await _remember(conn, household, item["name"], item["food"], again=not item["manual"])
                 await _bought(conn, household, item)
             elif item:
                 await conn.execute("DELETE FROM stock_item WHERE household_id = $1 AND id = $2", h, c.item)
@@ -266,6 +296,8 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
                 "WHERE household_id = $1 AND id = $2",
                 h, c.item, c.name, food, ingredients.foods()[food].aisle if food else "other",
             )
+        case UsualForget():
+            await conn.execute("DELETE FROM usual_item WHERE household_id = $1 AND key = $2", h, c.key)
         case ItemDelete():
             await conn.execute("DELETE FROM shopping_item WHERE household_id = $1 AND id = $2", h, c.item)
         case ItemClear():

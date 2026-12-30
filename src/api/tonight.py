@@ -12,9 +12,10 @@ import closures
 import diet
 import hours
 import osm
+import public_recipes
 import suggest
 from api.deps import CurrentHousehold, error
-from api.people import people
+from api.people import Foods, people
 from api.places import Latitude, Longitude, Money
 from suggest import Option
 
@@ -31,6 +32,13 @@ class TonightBody(BaseModel):
     lon: Longitude | None = None
     max_distance: Annotated[int, Field(ge=100, le=100_000)] = 5000
     budget: Money | None = None  # each
+    # What people want this time, whatever their usual tastes.
+    cuisines: Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=50)] = []
+    foods: Foods = []  # at home: with at least one of these
+    diet_for_all: Literal[tuple(diet.DIETS)] | None = None
+    tastes: bool = True  # False: likes, dislikes and favourite cuisines do not count
+    diets: bool = True  # False: each person's diet does not count. Allergies always do.
+    known: bool = False  # only our own recipes and places
     seen: Annotated[list[Annotated[str, Field(max_length=80)]], Field(max_length=500)] = []
 
     @model_validator(mode="after")
@@ -59,8 +67,16 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
         if any(p not in everyone for p in body.people):
             raise error(404, "not_found")
         eating = [everyone[p] for p in dict.fromkeys(body.people)]
+        if not body.tastes:
+            eating = [{**p, "likes": [], "dislikes": [], "cuisines": []} for p in eating]
+        if not body.diets:
+            eating = [{**p, "diets": []} for p in eating]
+        if body.diet_for_all:
+            eating.append({"id": None, "name": "", "allergens": [], "allergy_foods": [], "diets": [body.diet_for_all],
+                           "likes": [], "dislikes": [], "cuisines": []})
         recipes = await conn.fetch(
-            "SELECT id, title, servings, prep_minutes, cook_minutes, tags, photo_id FROM recipe")
+            "SELECT id, title, servings, prep_minutes, cook_minutes, tags, photo_id, source_url FROM recipe")
+        public = [] if body.known or body.where == "out" else await public_recipes.everything(conn)
         lines: dict[UUID, list] = {}
         for line in await conn.fetch("SELECT recipe_id, raw, status, food FROM ingredient ORDER BY recipe_id, position"):
             lines.setdefault(line["recipe_id"], []).append(line)
@@ -89,9 +105,10 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on", household.id)}
         around = await conn.fetch(
             f"SELECT {osm.FIELDS}, {hours.CLOSED_OSM}, {osm.DISTANCE} AS distance FROM osm_place o "
-            f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food') "
-            "AND NOT EXISTS (SELECT 1 FROM place p WHERE p.osm_id = o.id) ORDER BY distance LIMIT 200",
-            body.lat, body.lon, float(body.max_distance)) if body.lat is not None and body.where != "home" else []
+            f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food', 'food_court') "
+            "AND (cardinality($4::text[]) = 0 OR o.cuisine && $4) "
+            "AND NOT EXISTS (SELECT 1 FROM place p WHERE p.osm_id = o.id) ORDER BY distance LIMIT 600",
+            body.lat, body.lon, float(body.max_distance), body.cuisines) if body.lat is not None and body.where != "home" and not body.known else []
 
     options: list[Option] = []
     removed: dict[str, int] = {}
@@ -99,7 +116,14 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
     def drop(reason: str) -> None:
         removed[reason] = removed.get(reason, 0) + 1
 
-    dishes = {r["id"]: diet.dish(lines.get(r["id"], [])) for r in recipes}
+    wanted, cuisines = set(body.foods), set(body.cuisines)
+
+    def asked_for(title: str, tags: list[str], foods: set[str]) -> bool:
+        if (wanted and not wanted & foods) or (cuisines and not suggest.of_cuisine(cuisines, title, tags)):
+            return drop("not_asked") or False
+        return True
+
+    dishes = {r["id"]: diet.dish(lines.get(r["id"], []), r["title"]) for r in recipes}
     if body.where != "out":
         fresh = [s for s in stock if not s["leftover"] and s["food"]]
         at_home = {s["food"] for s in fresh}
@@ -110,6 +134,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             recipe = by_id.get(s["recipe_id"])
             meal = dishes[recipe["id"]] if recipe else None
             if recipe and not suggest.is_meal(recipe["tags"], meal.foods):
+                continue
+            if not asked_for(s["name"], recipe["tags"] if recipe else [], meal.foods if meal else set()):
                 continue
             o = Option(f"stock:{s['id']}", "leftover", s["name"], stock_id=s["id"], recipe_id=recipe and recipe["id"],
                        portions=s["portions"])
@@ -125,6 +151,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             meal = dishes[r["id"]]
             if not suggest.is_meal(r["tags"], meal.foods):
                 drop("not_a_meal")
+                continue
+            if not asked_for(r["title"], r["tags"], meal.foods):
                 continue
             minutes = (r["prep_minutes"] or 0) + (r["cook_minutes"] or 0) or None
             if body.max_minutes and minutes and minutes > body.max_minutes:
@@ -148,6 +176,27 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             if r["id"] in planned:
                 o.why("planned", date=planned[r["id"]])
             options.append(o)
+        # Recipes from the public sources. Those left out are not counted: nobody knows them.
+        ours = {r["source_url"] for r in recipes}
+        for p in public:
+            if not p.meal or p.facts["url"] in ours or (wanted and not wanted & p.dish.foods) or (
+                    cuisines and not suggest.of_cuisine(cuisines, p.facts["title"], p.facts["tags"])):
+                continue
+            minutes = (p.facts["prep_minutes"] or 0) + (p.facts["cook_minutes"] or 0) or None
+            if body.max_minutes and not (minutes and minutes <= body.max_minutes):
+                continue
+            o = Option(f"public:{p.facts['id']}", "public", p.facts["title"], public_id=p.facts["id"], servings=p.facts["servings"],
+                       source=p.facts["source"])
+            if not suggest.allergies(o, p.dish, eating):
+                continue
+            if minutes:
+                o.why("minutes", n=minutes)
+            suggest.stock_use(o, p.dish.foods, at_home, soon)
+            suggest.tastes(o, p.dish.foods, eating)
+            suggest.season(o, p.dish, day.month)
+            o.why("new_recipe")
+            o.score += suggest.simple(p.size)
+            options.append(o)
 
     diets = {d for p in eating for d in p["diets"]}
     allergic = [p["name"] for p in eating if p["allergens"] or p["allergy_foods"]]
@@ -155,6 +204,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
 
     def outside(o: Option, p, distance: float | None) -> bool:
         """What every place goes through, saved or not."""
+        if cuisines and not cuisines & set(p["cuisine"]):
+            return drop("not_asked") or False
         if distance is not None and distance > body.max_distance:
             return drop("far") or False
         if ("vegan" in diets and p["vegan"] is False) or ("vegetarian" in diets and p["vegetarian"] is False):
@@ -206,8 +257,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
         for p in around:
             facts = {k: p[k] for k in ("osm_id", "name", "lat", "lon", "cuisine", "phone", "website", "opening_hours", "siret")}
             o = Option(f"osm:{p['osm_id']}", "place", p["name"], place_id=None, cuisine=p["cuisine"], found=facts)
-            # Unknown places are many: keep those surely open.
-            if hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at, p["closed_days"]) and outside(o, p, p["distance"]):
+            # Two restaurants in three have no hours written: shown after the others, and said.
+            if outside(o, p, p["distance"]):
                 o.why("new_place")
                 if body.budget:
                     o.why("price_unknown")
@@ -216,5 +267,5 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
 
     seen = set(body.seen)
     left = [o for o in options if o.key not in seen]
-    shown = suggest.choose(left, day)
+    shown = suggest.choose(left, day, suggest.SHOWN if body.where == "any" else suggest.SHOWN_ONE_SIDE)
     return {"options": [o.out() for o in shown], "more": len(left) > len(shown), "removed": removed}

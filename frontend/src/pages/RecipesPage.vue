@@ -4,6 +4,7 @@ import type { Food, RecipeSummary } from '../api'
 import { duration, foodName, inSeason, loadFoods, monthName, plain, searchWords, thisMonth } from '../recipe'
 import { active, here } from '../session'
 import { cached } from '../store'
+import RecipeTabs from '../RecipeTabs.vue'
 import { useAction } from '../useAction'
 
 const { error, run } = useAction()
@@ -46,6 +47,7 @@ const because = (r: RecipeSummary) => {
     <div><h1>{{ $t('recipes.title') }}</h1><span class="soft">{{ active?.name }}</span></div>
     <RouterLink class="button" to="/recipes/new">{{ $t('recipes.add') }}</RouterLink>
   </div>
+  <RecipeTabs />
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <p v-else-if="!recipes" class="soft">{{ $t('common.loading') }}</p>
   <p v-else-if="!recipes.length">{{ $t('recipes.empty') }}</p>

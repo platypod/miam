@@ -141,9 +141,9 @@ def test_both_sides_appear():
         chosen = suggest.choose(options("recipe", home, 100) + options("place", out, 0), date.today())
         return sum(o.home for o in chosen), sum(not o.home for o in chosen)
 
-    assert sides(9, 9) == (2, 2)
-    assert sides(9, 1) == (3, 1) and sides(1, 9) == (1, 3)
-    assert sides(9, 0) == (4, 0) and sides(0, 2) == (0, 2) and sides(0, 0) == (0, 0)
+    assert sides(9, 9) == (3, 3)
+    assert sides(9, 1) == (5, 1) and sides(1, 9) == (1, 5)
+    assert sides(9, 0) == (6, 0) and sides(0, 2) == (0, 2) and sides(0, 0) == (0, 0)
 
 
 def tonight_at(hour=20) -> str:
@@ -226,7 +226,7 @@ async def test_tonight_finds_new_places(home, tmp_path):  # noqa: F811
     (tmp_path / "places.csv").write_text(KNOWN, encoding="utf-8-sig")
     await osm.load(tmp_path / "places.csv")
     found, _ = await ask(home, lat=45.76, lon=4.835, max_distance=500)
-    # Open for sure: the others are closed, or of unknown hours.
+    # The others are closed.
     assert set(found) == {"Le Petit Zinc"} and found["Le Petit Zinc"]["found"]["osm_id"] == "node/1"
     await ok(home.web.post(f"{home.url}/places", json={"name": "Le Petit Zinc", "osm_id": "node/1", "lat": 45.76, "lon": 4.835}))
     found, _ = await ask(home, lat=45.76, lon=4.835, max_distance=500)
