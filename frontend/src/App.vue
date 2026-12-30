@@ -1,0 +1,24 @@
+<script setup lang="ts">
+import { useRoute, useRouter } from 'vue-router'
+import { active, session } from './session'
+
+const route = useRoute()
+const router = useRouter()
+const retry = () => router.go(0)
+</script>
+
+<template>
+  <main>
+    <div v-if="!session.ready && !route.meta.open && route.matched.length" class="card" role="alert">
+      <p>{{ $t('errors.offline') }}</p>
+      <button @click="retry">{{ $t('common.retry') }}</button>
+    </div>
+    <!-- Changing household rebuilds the page, so nothing of the previous one stays on screen. -->
+    <RouterView v-else :key="`${active?.id}:${route.path}`" />
+  </main>
+  <nav v-if="session.me && active && !route.meta.open" class="tabs">
+    <RouterLink to="/recipes">{{ $t('nav.recipes') }}</RouterLink>
+    <RouterLink to="/household">{{ $t('nav.household') }}</RouterLink>
+    <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink>
+  </nav>
+</template>

@@ -1,0 +1,88 @@
+"""Miam: what to eat, at home or outside."""
+
+import logging
+from contextlib import asynccontextmanager
+from os import environ
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.sessions import SessionMiddleware
+
+import db
+from api import auth, households, recipes
+from config import settings
+
+logging.basicConfig(level=environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("miam")
+DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    "Referrer-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await db.migrate()
+    await db.connect()
+    if await auth.setup_required():
+        log.warning("No account yet. Open %s and use setup code: %s", settings.public_url, auth.setup_code)
+    yield
+    await db.disconnect()
+
+
+app = FastAPI(title="Miam", lifespan=lifespan, docs_url="/api/docs", redoc_url=None,
+              openapi_url="/api/openapi.json")
+
+# Only carries the OpenID Connect state between leaving for the provider and
+# coming back. Real sessions are in the database (api/auth.py).
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_cookie="miam_oidc",
+                   max_age=600, same_site="lax", https_only=settings.https)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    # Another site can make a browser send a form, but not this header.
+    if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-miam") != "1":
+        response = JSONResponse({"detail": "missing_header"}, 403)
+    else:
+        response = await call_next(request)
+    if not request.url.path.startswith("/api/docs"):  # Swagger loads from a CDN
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.get("/api/health")
+async def health():
+    async with db.system_tx() as conn:
+        await conn.fetchval("SELECT 1")
+    return {"status": "ok", "version": environ.get("VERSION", "dev")}
+
+
+app.include_router(auth.router)
+app.include_router(households.router)
+app.include_router(recipes.router)
+
+
+@app.get("/{path:path}", include_in_schema=False)
+async def frontend(path: str):
+    """Built files, or the app itself for any other address (/login, /join...)."""
+    target = (DIST / path).resolve()
+    if target.is_relative_to(DIST) and target.is_file():
+        # Vite puts a content hash in these names, so they never change.
+        cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+        return FileResponse(target, headers={"Cache-Control": cache})
+    if path.startswith(("api/", "assets/")):
+        return JSONResponse({"detail": "not_found"}, 404)
+    if not (DIST / "index.html").is_file():
+        return JSONResponse({"detail": "frontend not built: make ui"}, 404)
+    return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})

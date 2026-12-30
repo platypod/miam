@@ -1,0 +1,41 @@
+services:
+  app:
+    build: .
+    image: ghcr.io/platypod/miam:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://miam_app:${DB_APP_PASSWORD:?see .env.example}@db/miam
+      DATABASE_OWNER_URL: postgresql://miam:${DB_OWNER_PASSWORD:?see .env.example}@db/miam
+      SECRET_KEY: ${SECRET_KEY:?see .env.example}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-SSO}
+      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
+      LOCAL_LOGIN: ${LOCAL_LOGIN:-}
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: miam
+      POSTGRES_DB: miam
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?see .env.example}
+      APP_PASSWORD: ${DB_APP_PASSWORD:?see .env.example}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./scripts/create-app-role.sh:/docker-entrypoint-initdb.d/create-app-role.sh:ro
+    healthcheck:
+      # Over TCP: during first start the server listens on its socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U miam -d miam"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  db:

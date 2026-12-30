@@ -1,0 +1,46 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { active, refresh, session } from './session'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', redirect: '/recipes' },
+    { path: '/login', component: () => import('./pages/LoginPage.vue'), meta: { open: true } },
+    { path: '/join', component: () => import('./pages/JoinPage.vue'), meta: { open: true } },
+    { path: '/welcome', component: () => import('./pages/WelcomePage.vue'), meta: { alone: true } },
+    { path: '/share', component: () => import('./pages/SharePage.vue') },
+    { path: '/recipes', component: () => import('./pages/RecipesPage.vue') },
+    { path: '/recipes/new', component: () => import('./pages/RecipeEditPage.vue') },
+    { path: '/recipes/:id', component: () => import('./pages/RecipePage.vue') },
+    { path: '/recipes/:id/edit', component: () => import('./pages/RecipeEditPage.vue') },
+    { path: '/household', component: () => import('./pages/HouseholdPage.vue') },
+    { path: '/settings', component: () => import('./pages/SettingsPage.vue'), meta: { alone: true } },
+    { path: '/phone', component: () => import('./pages/PhonePage.vue'), meta: { alone: true } },
+    { path: '/:rest(.*)', redirect: '/' },
+  ],
+})
+
+// open: works signed out. alone: works without a household.
+router.beforeEach(async (to) => {
+  if (!session.ready) {
+    try { await refresh() } catch { /* App.vue offers to try again */ return true }
+  }
+  if (to.meta.open) return to.path === '/login' && session.me ? pendingOr('/') : true
+  if (!session.me) {
+    if (to.path === '/share') sessionStorage.setItem('miam.next', to.fullPath)
+    return '/login'
+  }
+  // Coming back from the login provider with an invitation or a shared link in hand.
+  const next = pendingOr('')
+  if (next && next !== to.path) return next
+  if (!active.value && !to.meta.alone) return '/welcome'
+})
+
+function pendingOr(fallback: string): string {
+  if (sessionStorage.getItem('miam.invitation')) return '/join'
+  const next = sessionStorage.getItem('miam.next')
+  sessionStorage.removeItem('miam.next')
+  return next ?? fallback
+}
+
+export default router

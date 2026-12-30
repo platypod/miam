@@ -1,0 +1,211 @@
+"""The promise of the whole design: a household never reaches another one's data.
+
+Barrier 1 is the code, tested through every endpoint. Barrier 2 is PostgreSQL,
+tested with queries that "forgot" their WHERE clause.
+"""
+
+import uuid
+
+import asyncpg
+import pytest
+from fastapi.routing import APIRoute
+
+from helpers import invite, link, new_household, new_recipe, ok, sign_in
+
+# Every route working inside a household, with a valid body. A new route fails
+# test_every_route_is_covered until it is listed here, and is then attacked below.
+HOUSEHOLD_ROUTES = {
+    ("PATCH", "/api/h/{household_id}"): {"name": "Hacked"},
+    ("DELETE", "/api/h/{household_id}"): None,
+    ("GET", "/api/h/{household_id}/members"): None,
+    ("PATCH", "/api/h/{household_id}/members/{account_id}"): {"role": "owner"},
+    ("DELETE", "/api/h/{household_id}/members/{account_id}"): None,
+    ("GET", "/api/h/{household_id}/invitations"): None,
+    ("POST", "/api/h/{household_id}/invitations"): {"kind": "member"},
+    ("DELETE", "/api/h/{household_id}/invitations/{invitation_id}"): None,
+    ("GET", "/api/h/{household_id}/links"): None,
+    ("DELETE", "/api/h/{household_id}/links/{other_id}"): None,
+    ("GET", "/api/h/{household_id}/recipes"): None,
+    ("POST", "/api/h/{household_id}/recipes"): {"title": "Hacked"},
+    ("GET", "/api/h/{household_id}/recipes/{recipe_id}"): None,
+    ("PUT", "/api/h/{household_id}/recipes/{recipe_id}"): {"title": "Hacked"},
+    ("DELETE", "/api/h/{household_id}/recipes/{recipe_id}"): None,
+    ("POST", "/api/h/{household_id}/recipes/{recipe_id}/copy"): None,
+    ("GET", "/api/h/{household_id}/recipes/{recipe_id}/shares"): None,
+    ("PUT", "/api/h/{household_id}/recipes/{recipe_id}/shares/{other_id}"): None,
+    ("DELETE", "/api/h/{household_id}/recipes/{recipe_id}/shares/{other_id}"): None,
+}
+
+# Routes with no household in the URL. Each needs a reason to be here.
+OTHER_ROUTES = {
+    # Open to anyone
+    ("GET", "/api/health"), ("GET", "/api/auth/config"),
+    ("GET", "/api/auth/oidc/login"), ("GET", "/api/auth/oidc/callback"),
+    ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
+    # The invitation token is the permission
+    ("POST", "/api/auth/register"), ("POST", "/api/invitations/preview"),
+    ("POST", "/api/invitations/accept"),
+    # Only about the signed-in account
+    ("GET", "/api/me"), ("PATCH", "/api/me"), ("POST", "/api/me/password"),
+    ("GET", "/api/households"), ("POST", "/api/households"),
+    # Administrators only; accounts, never household content
+    ("GET", "/api/admin/accounts"), ("PATCH", "/api/admin/accounts/{account_id}"),
+    ("POST", "/api/admin/accounts/{account_id}/reset-password"), ("POST", "/api/admin/invitations"),
+}
+SIGNED_OUT_OK = {r for r in OTHER_ROUTES if "/auth/" in r[1]} | {
+    ("GET", "/api/health"), ("POST", "/api/invitations/preview")}
+
+
+@pytest.fixture(scope="module")
+async def world(app, provider):
+    """Alice's household, full of data. Mallory has an unrelated one."""
+    alice = await sign_in(app, provider, "alice")
+    mallory = await sign_in(app, provider, "mallory", groups=["miam_admin"])
+    friend = await sign_in(app, provider, "friend")
+    a, m = await new_household(alice, "Alice"), await new_household(mallory, "Mallory")
+    f = await new_household(friend, "Friend")
+    await link(alice, a, friend, f)
+    recipe = await new_recipe(alice, a, "Secret stew", notes="private")
+    await ok(alice.put(f"/api/h/{a}/recipes/{recipe}/shares/{f}"))
+    await invite(alice, a, "member")
+    invitation = (await ok(alice.get(f"/api/h/{a}/invitations")))[0]["id"]
+    return {
+        "alice": alice, "mallory": mallory, "a": a, "m": m,
+        "ids": {"recipe_id": recipe, "invitation_id": invitation, "other_id": f,
+                "account_id": (await ok(alice.get("/api/me")))["id"]},
+    }
+
+
+def routes(app):
+    def walk(items):
+        for r in items:
+            if isinstance(r, APIRoute):
+                yield from ((m, r.path) for m in r.methods if r.path != "/{path:path}")
+            elif hasattr(r, "routes"):
+                yield from walk(r.routes)
+    return set(walk(app.routes))
+
+
+def schema_routes(app):
+    """The same list from the published API, so a change in FastAPI cannot hide a route."""
+    return {(m.upper(), p) for p, methods in app.openapi()["paths"].items() for m in methods}
+
+
+def test_every_route_is_covered(app):
+    known = set(HOUSEHOLD_ROUTES) | OTHER_ROUTES
+    assert schema_routes(app) | routes(app) == known, "list new routes in this file"
+    assert {r for r in known if "{household_id}" in r[1]} == set(HOUSEHOLD_ROUTES)
+
+
+async def snapshot(owner, w):
+    """Everything stored about Alice's household."""
+    out = {}
+    for table, column in [("household", "id"), ("membership", "household_id"), ("recipe", "household_id"),
+                          ("invitation", "household_id"), ("household_link", "household_id"),
+                          ("share_grant", "from_household_id")]:
+        rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
+        out[table] = sorted(str(dict(r)) for r in rows)
+    return out
+
+
+@pytest.mark.parametrize("route", HOUSEHOLD_ROUTES, ids=lambda r: f"{r[0]} {r[1]}")
+@pytest.mark.parametrize("through", ["alices_household", "own_household"])
+async def test_outsider_gets_nothing(world, owner, route, through):
+    """Mallory, an administrator, tries Alice's household, then Alice's ids in her own."""
+    method, path = route
+    if through == "own_household" and path.count("{") == 1:
+        pytest.skip("no id to smuggle in")
+    before = await snapshot(owner, world)
+    household = world["a"] if through == "alices_household" else world["m"]
+    url = path.format(household_id=household, **world["ids"])
+    response = await world["mallory"].request(method, url, json=HOUSEHOLD_ROUTES[route])
+    assert response.status_code == 404, response.text
+    assert await snapshot(owner, world) == before
+
+
+@pytest.mark.parametrize("route", sorted(set(HOUSEHOLD_ROUTES) | OTHER_ROUTES - SIGNED_OUT_OK),
+                         ids=lambda r: f"{r[0]} {r[1]}")
+async def test_signed_out_gets_nothing(app, world, route):
+    from helpers import client
+
+    body = HOUSEHOLD_ROUTES.get(route) or {"token": "x", "name": "x", "disabled": True,
+                                           "current": "x", "new": "0123456789"}
+    url = route[1].format(household_id=world["a"], **world["ids"])
+    response = await client(app).request(route[0], url, json=body)
+    assert response.status_code == 401, response.text
+
+
+# --------------------------------------------------- barrier 2: PostgreSQL
+
+
+async def test_every_table_has_row_level_security(owner):
+    rows = await owner.fetch(
+        "SELECT relname, relrowsecurity FROM pg_class "
+        "WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm')")
+    unprotected = {r["relname"] for r in rows if not r["relrowsecurity"]}
+    assert unprotected == {"schema_migration"}  # not readable by the app at all
+
+
+async def account_id(browser):
+    return uuid.UUID((await ok(browser.get("/api/me")))["id"])
+
+
+async def test_forgotten_where_clause(world):
+    import db
+
+    mallory = await account_id(world["mallory"])
+    alice_id, a, m = uuid.UUID(world["ids"]["account_id"]), uuid.UUID(world["a"]), uuid.UUID(world["m"])
+    # In her own household, and pretending to work in Alice's.
+    for household in (m, a, None):
+        async with db.tx(mallory, household) as conn:
+            for table, column in [("recipe", "household_id"), ("membership", "household_id"),
+                                  ("household", "id"), ("invitation", "household_id"),
+                                  ("household_link", "household_id"), ("share_grant", "from_household_id")]:
+                assert a not in {r[column] for r in await conn.fetch(f"SELECT * FROM {table}")}, table
+            assert alice_id not in {r["id"] for r in await conn.fetch("SELECT id FROM account")}
+            assert await conn.fetch("SELECT * FROM session") == []
+            assert await conn.execute("UPDATE recipe SET title = 'x' WHERE household_id <> $1", m) == "UPDATE 0"
+            assert await conn.execute("DELETE FROM membership WHERE household_id <> $1", m) == "DELETE 0"
+            assert await conn.execute("DELETE FROM household WHERE id <> $1", m) == "DELETE 0"
+
+
+async def test_cannot_write_into_another_household(world):
+    import db
+
+    mallory, a, m = await account_id(world["mallory"]), uuid.UUID(world["a"]), uuid.UUID(world["m"])
+    writes = [
+        ("INSERT INTO recipe (household_id, title) VALUES ($1, 'x')", a),
+        ("INSERT INTO membership (household_id, account_id) VALUES ($1, app_user_id())", a),
+        ("INSERT INTO invitation (kind, household_id, token_hash, expires_at) "
+         "VALUES ('member', $1, 'x', now())", a),
+        ("INSERT INTO household_link (household_id, other_id) VALUES ($1, app_household())", a),
+        ("INSERT INTO share_grant (from_household_id, to_household_id, recipe_id) "
+         f"VALUES ($1, app_household(), '{world['ids']['recipe_id']}')", a),
+    ]
+    for sql, value in writes:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            async with db.tx(mallory, m) as conn:
+                await conn.execute(sql, value)
+    # Her own recipe cannot be moved into Alice's household either.
+    await new_recipe(world["mallory"], world["m"])
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        async with db.tx(mallory, m) as conn:
+            await conn.execute("UPDATE recipe SET household_id = $1", a)
+
+
+async def test_sign_in_context_cannot_read_content(world):
+    import db
+
+    async with db.system_tx() as conn:
+        assert await conn.fetch("SELECT * FROM recipe") == []
+        assert await conn.fetch("SELECT * FROM share_grant") == []
+
+
+async def test_refuses_to_start_with_an_unsafe_role():
+    import db
+    from conftest import OWNER_URL
+
+    pool = await asyncpg.create_pool(OWNER_URL, min_size=1, max_size=1)
+    with pytest.raises(RuntimeError, match="row-level security"):
+        await db._check_role(pool)
+    await pool.close()
