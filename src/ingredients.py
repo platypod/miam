@@ -101,6 +101,20 @@ def _names() -> dict[tuple[str, ...], str]:
     return names
 
 
+def mentioned(text: str) -> set[str]:
+    """Every food named anywhere in `text`, longest names first: "pâte feuilletée pur beurre"
+    names butter too. For warnings only: too eager to say what a line is."""
+    words, found, start = _words(text), set(), 0
+    while start < len(words):
+        for end in range(len(words), start, -1):
+            if food := _names().get(tuple(words[start:end])):
+                found.add(food)
+                start = end - 1
+                break
+        start += 1
+    return found
+
+
 # Words that may stand before a food without changing what it is.
 _BEFORE = set(_words("""
     beau bel belle bon bonne gros grosse petit petite grand grande jeune joli jolie mini moyen moyenne

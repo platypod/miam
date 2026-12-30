@@ -1,0 +1,395 @@
+food;contains;may
+ail;;
+oignon;;
+oignon rouge;;
+oignon nouveau;;
+échalote;;
+poireau;;
+carotte;;
+pomme de terre;;
+patate douce;;
+tomate;;
+tomate cerise;;
+courgette;;
+aubergine;;
+poivron;;
+concombre;;
+cornichon;;mustard sulphites
+salade;;
+cresson;;
+mesclun;;mixed
+mâche;;
+roquette;;
+endive;;
+épinard;;
+blette;;
+chou;;
+chou rouge;;
+chou-fleur;;
+brocoli;;
+chou de Bruxelles;;
+chou chinois;;
+chou kale;;
+choucroute;;sulphites meat pork alcohol
+haricot vert;;
+petit pois;;
+fève;;
+asperge;;
+artichaut;;
+fenouil;;
+céleri;celery;
+céleri-rave;celery;
+betterave;;
+navet;;
+panais;;
+radis;;
+topinambour;;
+potiron;;
+potimarron;;
+courge butternut;;
+maïs;;
+champignon;;
+cèpe;;
+girolle;;
+morille;;
+truffe;;
+avocat;;
+piment;;
+gingembre;;
+citronnelle;;
+pousse de bambou;;
+germe de soja;;soy
+citron;;
+citron vert;;
+citron confit;;sulphites
+orange;;
+clémentine;;
+pamplemousse;;
+pomme;;
+poire;;
+banane;;
+fraise;;
+framboise;;
+myrtille;;
+mûre;;
+groseille;;
+fruits rouges;;mixed
+cerise;;
+abricot;;
+abricot sec;;sulphites
+pêche;;
+prune;;
+pruneau;;sulphites
+raisin;;
+raisin sec;;sulphites
+figue;;sulphites
+datte;;sulphites
+mangue;;
+ananas;;
+melon;;
+pastèque;;
+kiwi;;
+fruit de la passion;;
+grenade;;
+litchi;;
+rhubarbe;;
+coing;;
+châtaigne;;
+crème de marrons;;
+cranberry;;sulphites
+persil;;
+persillade;;mixed
+basilic;;
+coriandre;;
+ciboulette;;
+menthe;;
+aneth;;
+estragon;;
+cerfeuil;;
+romarin;;
+thym;;
+laurier;;
+sauge;;
+origan;;
+marjolaine;;
+sarriette;;
+bouquet garni;;celery mixed
+herbes de Provence;;mixed
+herbes;;mixed
+porc;meat pork;
+veau;meat;gluten eggs milk pork
+boeuf;meat;
+boeuf haché;meat;
+agneau;meat;
+lapin;meat;
+poulet;meat;
+dinde;meat;
+canard;meat;
+pintade;meat;
+foie gras;meat;gluten soy milk celery sulphites alcohol
+foie;meat;pork
+rognon;meat;
+gibier;meat;pork
+viande;meat;pork mixed
+rillettes;meat;gluten eggs soy milk nuts celery mustard sulphites pork alcohol mixed
+steak végétal;;gluten eggs soy milk nuts celery mustard mixed
+saucisse;meat;gluten eggs soy milk nuts celery mustard sulphites pork mixed
+chair à saucisse;meat pork;gluten eggs soy milk nuts celery mustard sulphites mixed
+merguez;meat;gluten eggs soy milk nuts celery mustard sulphites pork mixed
+chorizo;meat pork;gluten eggs soy milk nuts celery mustard sulphites
+saucisson;meat pork;gluten eggs soy milk nuts celery mustard sulphites
+andouille;meat pork;gluten eggs soy milk nuts celery mustard sulphites
+boudin;meat pork;gluten eggs soy milk nuts celery mustard sulphites mixed
+lardon;meat pork;gluten soy milk celery sulphites
+bacon;meat pork;gluten soy milk celery sulphites
+jambon;meat pork;gluten soy milk celery sulphites
+jambon cru;meat pork;gluten soy milk celery sulphites
+saumon;fish;
+saumon fumé;fish;
+truite fumée;fish;
+truite;fish;
+thon;fish;
+cabillaud;fish;
+colin;fish;
+poisson;fish;
+maquereau;fish;
+sardine;fish;
+anchois;fish;
+hareng;fish;mustard
+haddock;fish;
+bar;fish;
+lotte;fish;
+sole;fish;
+rouget;fish;
+raie;fish;
+crevette;crustaceans;sulphites
+moule;molluscs;
+huître;molluscs;
+saint-jacques;molluscs;
+palourde;molluscs;
+calamar;molluscs;
+crabe;crustaceans;
+homard;crustaceans;sulphites
+écrevisse;crustaceans;sulphites
+fruits de mer;crustaceans molluscs;fish
+oeufs de poisson;fish;gluten eggs milk mixed
+oeuf;eggs;
+jaune d'oeuf;eggs;
+blanc d'oeuf;eggs;
+lait;milk;
+lait ribot;milk;
+lait concentré;milk;
+lait en poudre;milk;
+lait végétal;;gluten soy nuts
+lait de coco;;sulphites
+crème;milk;
+crème fraîche;milk;
+crème chantilly;milk;
+crème végétale;;gluten soy nuts
+beurre;milk;
+margarine;;soy milk
+yaourt;milk;mixed
+fromage blanc;milk;
+fromage frais;milk;nuts mixed
+mascarpone;milk;
+ricotta;milk;
+mozzarella;milk;
+parmesan;milk;eggs
+gruyère;milk;
+comté;milk;
+cheddar;milk;
+chèvre;milk;
+feta;milk;
+bleu;milk;
+camembert;milk;
+reblochon;milk;
+raclette;milk;
+halloumi;milk;
+fromage;milk;
+tofu;soy;
+pain;gluten;eggs soy milk nuts sesame lupin
+pain de mie;gluten;eggs soy milk nuts sesame lupin
+pain burger;gluten;eggs soy milk nuts sesame lupin
+tortilla;;gluten
+brioche;gluten eggs milk;nuts
+pain d'épices;gluten animal;eggs milk nuts
+biscotte;gluten;eggs soy milk nuts sesame lupin
+chapelure;gluten;eggs soy milk nuts sesame lupin
+pâte feuilletée;gluten;milk
+pâte brisée;gluten;eggs milk nuts
+pâte sablée;gluten;eggs milk nuts
+pâte à pizza;gluten;
+pâte filo;gluten;
+farine;gluten;soy lupin
+farine complète;gluten;soy lupin
+farine de sarrasin;;gluten
+farine de riz;;gluten
+maïzena;;
+levure chimique;;gluten
+levure;;gluten
+bicarbonate;;
+sucre;;
+sucre roux;;
+sucre glace;;
+sucre vanillé;;
+vanille;;alcohol
+miel;animal;
+sirop d'érable;;
+sirop d'agave;;
+sirop;;sulphites mixed
+confiture;;sulphites mixed
+caramel;;milk
+chocolat noir;;gluten peanuts soy milk nuts sesame
+chocolat au lait;milk;gluten peanuts soy nuts sesame
+chocolat blanc;milk;gluten peanuts soy nuts sesame
+pépite de chocolat;;gluten peanuts soy milk nuts sesame
+cacao;;soy milk
+pâte à tartiner;milk nuts;gluten peanuts soy
+biscuit;gluten;eggs peanuts soy milk nuts sesame animal mixed
+guimauve;meat;gluten eggs peanuts soy milk nuts pork mixed
+nougatine;nuts;eggs peanuts milk animal
+pâte à sucre;;eggs milk meat mixed
+pâte d'amande;nuts;eggs peanuts
+colorant;;mixed
+gélatine;meat;fish pork
+agar-agar;;
+fleur d'oranger;;alcohol
+amande;nuts;
+poudre d'amande;nuts;
+noisette;nuts;
+purée d'oléagineux;nuts;peanuts sesame
+noix;nuts;
+noix de coco;;sulphites
+noix de cajou;nuts;
+noix de pécan;nuts;
+pistache;nuts;
+pignon;;nuts
+cacahuète;peanuts;nuts
+beurre de cacahuète;peanuts;nuts
+sésame;sesame;
+tahini;sesame;
+graines;;mustard sesame mixed
+riz;;
+riz rond;;
+feuille de riz;;
+pâtes;gluten;eggs
+lasagne;gluten;eggs
+ravioli;gluten eggs;crustaceans fish milk nuts celery meat pork mixed
+gnocchi;gluten;eggs milk
+vermicelle;;gluten soy
+nouilles;;gluten eggs soy
+semoule;gluten;
+boulgour;gluten;
+quinoa;;
+polenta;;
+sarrasin;;gluten
+millet;;gluten
+blé;gluten;
+flocon d'avoine;gluten;
+muesli;gluten;peanuts soy milk nuts sesame sulphites mixed
+lentille;;
+pois chiche;;
+haricot blanc;;
+haricot rouge;;
+pois cassé;;
+tomate en conserve;;
+coulis de tomate;;gluten milk celery meat pork mixed
+concentré de tomate;;
+tomate séchée;;sulphites
+olive;;fish sulphites
+câpre;;
+coeur de palmier;;sulphites
+huile d'olive;;
+huile;;peanuts soy nuts
+huile de sésame;sesame;
+huile de coco;;
+graisse de canard;meat;pork
+vinaigre;;sulphites
+vinaigre balsamique;sulphites;gluten
+moutarde;mustard;sulphites
+mayonnaise;eggs;mustard mixed
+ketchup;;celery mustard mixed
+sauce soja;gluten soy;
+sauce huître;molluscs;gluten soy
+nuoc-mâm;fish;
+sauce piquante;;soy mustard sesame sulphites mixed
+sauce Worcestershire;fish;gluten sulphites mixed
+pesto;milk nuts;peanuts
+sauce béchamel;gluten milk;
+sauce barbecue;;gluten eggs fish soy milk nuts celery mustard sesame sulphites mixed
+pâte de curry;;crustaceans fish soy celery mustard mixed
+raifort;;eggs soy milk mustard sulphites
+miso;soy;gluten
+bouillon;;gluten eggs fish soy milk celery mustard meat pork mixed
+fond de veau;meat;gluten soy milk celery mustard sulphites pork mixed
+soupe;;gluten crustaceans eggs fish soy milk nuts celery mustard sulphites molluscs meat pork mixed
+sel;;
+poivre;;
+noix de muscade;;
+cannelle;;
+cumin;;
+curcuma;;
+curry;;gluten celery mustard sesame mixed
+paprika;;
+piment d'Espelette;;
+piment de Cayenne;;
+safran;;
+clou de girofle;;
+anis;;
+cardamome;;
+graine de fenouil;;
+baie de genièvre;;
+quatre-épices;;gluten celery mustard sesame mixed
+ras el hanout;;gluten celery mustard sesame mixed
+épices;;gluten celery mustard sesame mixed
+eau;;
+eau gazeuse;;mixed
+glaçon;;
+vin blanc;sulphites alcohol;
+vin rouge;sulphites alcohol;
+porto;sulphites alcohol;nuts
+champagne;sulphites alcohol;
+bière;gluten alcohol;sulphites mixed
+cidre;sulphites alcohol;
+rhum;alcohol;
+cognac;alcohol;
+alcool;alcohol;eggs milk nuts mixed
+café;;
+thé;;
+jus de fruits;;sulphites mixed
+compote;;mixed
+glace;;gluten eggs peanuts soy milk nuts mixed
+légumes;;celery mixed
+fruit;;peanuts nuts sulphites mixed
+fruit confit;;sulphites mixed
+frites;;gluten eggs milk
+quenelle;gluten eggs milk;crustaceans fish meat pork mixed
+protéine de soja;soy;
+whisky;alcohol;gluten
+emmental;milk;
+fromage râpé;milk;
+brie;milk;
+munster;milk;
+saint-marcelin;milk;
+saint-nectaire;milk;
+kéfir;milk;
+feuille de brick;gluten;
+sauce teriyaki;gluten soy;sesame alcohol mixed
+colombo;mustard;gluten celery sesame mixed
+garam masala;;gluten celery mustard sesame mixed
+mirin;alcohol;sulphites
+saké;alcohol;sulphites
+vermouth;sulphites alcohol;mixed
+vodka;alcohol;
+gin;alcohol;nuts mixed
+tequila;alcohol;
+fraise séchée;;sulphites
+fond de homard;crustaceans;gluten fish milk celery sulphites molluscs alcohol mixed
+gorgonzola;milk;
+roquefort;milk;
+gouda;milk;
+mimolette;milk;
+surimi;fish;gluten crustaceans eggs soy milk molluscs mixed
+sucre de coco;;
+extrait d'amande;nuts;alcohol
+pâté de campagne;meat pork;gluten eggs soy milk nuts celery mustard sulphites alcohol mixed

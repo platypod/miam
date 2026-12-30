@@ -1,7 +1,8 @@
 """Database access. Every query runs in a transaction that says who is asking.
 
 `tx` is the normal path. `system_tx` is for sign-in and invitations, where nobody
-is identified yet; PostgreSQL still hides household content from it.
+is identified yet; PostgreSQL still hides household content from it. `vote_tx` is for someone
+with a vote link: they reach that vote only.
 """
 
 import logging
@@ -87,20 +88,25 @@ async def disconnect() -> None:
 
 
 @asynccontextmanager
-async def _transaction(user: str, household: str, system: str):
+async def _transaction(user: str = "", household: str = "", system: str = "off", vote: str = ""):
     assert _pool, "database not connected"
     async with _pool.acquire() as conn, conn.transaction():
         await conn.execute(
             "SELECT set_config('app.user_id', $1, true), "
-            "set_config('app.household_id', $2, true), set_config('app.system', $3, true)",
-            user, household, system,
+            "set_config('app.household_id', $2, true), set_config('app.system', $3, true), "
+            "set_config('app.vote', $4, true)",
+            user, household, system, vote,
         )
         yield conn
 
 
 def tx(user_id: UUID, household_id: UUID | None = None):
-    return _transaction(str(user_id), str(household_id or ""), "off")
+    return _transaction(str(user_id), str(household_id or ""))
 
 
 def system_tx():
-    return _transaction("", "", "on")
+    return _transaction(system="on")
+
+
+def vote_tx(token: str):
+    return _transaction(vote=token)

@@ -62,6 +62,19 @@ HOUSEHOLD_ROUTES = {
     ("POST", "/api/h/{household_id}/week/sync"): {"changes": []},
     ("GET", "/api/h/{household_id}/week/needs"): None,
     ("POST", "/api/h/{household_id}/week/needs"): {"entries": []},
+    ("GET", "/api/h/{household_id}/people"): None,
+    ("POST", "/api/h/{household_id}/people"): {"name": "Hacked"},
+    ("PUT", "/api/h/{household_id}/people/{person_id}"): {"name": "Hacked"},
+    ("DELETE", "/api/h/{household_id}/people/{person_id}"): None,
+    ("GET", "/api/h/{household_id}/recipes/{recipe_id}/people"): None,
+    ("GET", "/api/h/{household_id}/tonight/rules"): None,
+    ("POST", "/api/h/{household_id}/tonight"): {"at": "2026-01-01T19:00:00+01:00"},
+    ("GET", "/api/h/{household_id}/votes"): None,
+    ("POST", "/api/h/{household_id}/votes"): {"title": "Hacked", "day": "2026-01-01", "meal": "lunch", "options": [
+        {"kind": "text", "title": "a"}, {"kind": "text", "title": "b"}]},
+    ("GET", "/api/h/{household_id}/votes/{vote_id}"): None,
+    ("POST", "/api/h/{household_id}/votes/{vote_id}/close"): None,
+    ("DELETE", "/api/h/{household_id}/votes/{vote_id}"): None,
 }
 
 # Valid for the routes that read them, ignored by the others.
@@ -76,6 +89,8 @@ OTHER_ROUTES = {
     # The invitation token is the permission
     ("POST", "/api/auth/register"), ("POST", "/api/invitations/preview"),
     ("POST", "/api/invitations/accept"),
+    # The vote link is the permission, for that vote only
+    ("POST", "/api/vote/open"), ("POST", "/api/vote/cast"),
     # Only about the signed-in account
     ("GET", "/api/me"), ("PATCH", "/api/me"), ("POST", "/api/me/password"),
     ("GET", "/api/households"), ("POST", "/api/households"),
@@ -86,7 +101,7 @@ OTHER_ROUTES = {
     ("POST", "/api/admin/accounts/{account_id}/reset-password"), ("POST", "/api/admin/invitations"),
 }
 SIGNED_OUT_OK = {r for r in OTHER_ROUTES if "/auth/" in r[1]} | {
-    ("GET", "/api/health"), ("POST", "/api/invitations/preview")}
+    ("GET", "/api/health"), ("POST", "/api/invitations/preview"), ("POST", "/api/vote/open"), ("POST", "/api/vote/cast")}
 
 
 @pytest.fixture(scope="module")
@@ -115,13 +130,23 @@ async def world(app, provider):
          "kind": "recipe", "recipe_id": recipe},
         {"id": str(uuid.uuid4()), "type": "item.add", "item": item, "name": "Secret cheese"}]}))
     await ok(alice.post(f"/api/h/{a}/week/needs", json={"entries": [entry]}))
+    # A guest's allergies, and a running vote with an answer.
+    guest = (await ok(alice.post(f"/api/h/{a}/people", json={"name": "Secret guest", "allergens": ["nuts"]})))["id"]
+    vote = (await ok(alice.post(f"/api/h/{a}/votes", json={
+        "title": "Secret vote", "day": str(date.today()), "meal": "dinner", "options": [
+            {"kind": "recipe", "title": "Secret stew", "recipe_id": recipe},
+            {"kind": "place", "title": "Secret table", "place_id": place}]})))["id"]
+    seen = await ok(alice.get(f"/api/h/{a}/votes/{vote}"))
+    token = seen["url"].split("#")[1]
+    await ok(alice.post("/api/vote/cast", json={"token": token, "voter": "v" * 30, "name": "Ana", "marks": {
+        o["id"]: "yes" for o in seen["options"]}}))
     await invite(alice, a, "member")
     invitation = (await ok(alice.get(f"/api/h/{a}/invitations")))[0]["id"]
     return {
-        "alice": alice, "mallory": mallory, "a": a, "m": m,
+        "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
                 "place_id": place, "visit_id": visit, "photo_id": photo,
-                "entry_id": entry, "item_id": item, "stock_id": stock,
+                "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 
@@ -155,7 +180,9 @@ async def snapshot(owner, w):
                           ("share_grant", "from_household_id"), ("place", "household_id"), ("visit", "household_id"),
                           ("dish", "household_id"), ("photo", "household_id"), ("ingredient", "household_id"),
                           ("plan_entry", "household_id"), ("shopping_item", "household_id"),
-                          ("shopping_need", "household_id"), ("stock_item", "household_id")]:
+                          ("shopping_need", "household_id"), ("stock_item", "household_id"),
+                          ("person", "household_id"), ("vote", "household_id"), ("vote_option", "household_id"),
+                          ("ballot", "household_id")]:
         rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
         out[table] = sorted(str(dict(r)) for r in rows)
     return out
@@ -255,7 +282,9 @@ async def test_forgotten_where_clause(world):
                                   ("photo", "household_id"), ("ingredient", "household_id"),
                                   ("food_correction", "household_id"), ("plan_entry", "household_id"),
                                   ("shopping_item", "household_id"), ("shopping_need", "household_id"),
-                                  ("applied_change", "household_id"), ("stock_item", "household_id")]:
+                                  ("applied_change", "household_id"), ("stock_item", "household_id"),
+                                  ("person", "household_id"), ("vote", "household_id"),
+                                  ("vote_option", "household_id"), ("ballot", "household_id")]:
                 assert a not in {r[column] for r in await conn.fetch(f"SELECT * FROM {table}")}, table
             assert alice_id not in {r["id"] for r in await conn.fetch("SELECT id FROM account")}
             assert await conn.fetch("SELECT * FROM session") == []
@@ -276,6 +305,13 @@ async def test_cannot_write_into_another_household(world):
          "VALUES ($1, gen_random_uuid(), now(), 'lunch', 'text', 'x')", a),
         ("INSERT INTO shopping_item (household_id, id, name, manual) VALUES ($1, gen_random_uuid(), 'x', true)", a),
         ("INSERT INTO stock_item (household_id, id, name, place) VALUES ($1, gen_random_uuid(), 'x', 'fridge')", a),
+        ("INSERT INTO person (household_id, name) VALUES ($1, 'x')", a),
+        ("INSERT INTO vote (household_id, title, token, day, meal, closes_at, expires_at) "
+         "VALUES ($1, 'x', 'x', now(), 'lunch', now(), now())", a),
+        ("INSERT INTO vote_option (household_id, vote_id, position, kind, title) "
+         f"VALUES ($1, '{world['ids']['vote_id']}', 9, 'text', 'x')", a),
+        ("INSERT INTO ballot (household_id, vote_id, voter, name, marks) "
+         f"VALUES ($1, '{world['ids']['vote_id']}', 'x', 'x', '{{}}')", a),
         ("INSERT INTO applied_change (household_id, id) VALUES ($1, gen_random_uuid())", a),
         ("INSERT INTO osm_place (id, name, search, kind, lat, lon) VALUES ($1::uuid::text, 'x', 'x', 'bar', 1, 1)", a),
         ("INSERT INTO membership (household_id, account_id) VALUES ($1, app_user_id())", a),
@@ -302,8 +338,37 @@ async def test_sign_in_context_cannot_read_content(world):
     async with db.system_tx() as conn:
         assert await conn.fetch("SELECT * FROM recipe") == []
         for table in ("share_grant", "ingredient", "food_correction", "place", "visit", "dish", "photo",
-                      "plan_entry", "shopping_item", "shopping_need", "applied_change", "stock_item"):
+                      "plan_entry", "shopping_item", "shopping_need", "applied_change", "stock_item", "person", "vote", "vote_option",
+                      "ballot"):
             assert await conn.fetch(f"SELECT * FROM {table}") == [], table
+
+
+async def test_a_vote_link_opens_that_vote_only(world, owner):
+    """Someone without an account, holding Alice's link, with the queries of a careless programmer."""
+    import db
+
+    a = uuid.UUID(world["a"])
+    other = (await ok(world["alice"].post(f"/api/h/{a}/votes", json={
+        "title": "Other vote", "day": "2026-01-01", "meal": "lunch", "options": [
+            {"kind": "text", "title": "a"}, {"kind": "text", "title": "b"}]})))["id"]
+    tables = {r["relname"] for r in await owner.fetch(
+        "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")}
+    async with db.vote_tx(world["token"]) as conn:
+        assert [str(r["id"]) for r in await conn.fetch("SELECT id FROM vote")] == [world["ids"]["vote_id"]]
+        assert len(await conn.fetch("SELECT * FROM vote_option")) == 2 and len(await conn.fetch("SELECT * FROM ballot")) == 1
+        for table in tables - {"schema_migration", "vote", "vote_option", "ballot", "osm_place", "reference_state"}:
+            assert await conn.fetch(f"SELECT * FROM {table}") == [], table
+        assert await conn.execute("UPDATE vote SET title = 'x'") == "UPDATE 0"
+        assert await conn.execute("DELETE FROM ballot") == "DELETE 0"
+        assert await conn.execute("DELETE FROM vote_option") == "DELETE 0"
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        async with db.vote_tx(world["token"]) as conn:
+            await conn.execute("INSERT INTO ballot (vote_id, household_id, voter, name, marks) "
+                               "VALUES ($1, $2, 'x', 'x', '{}')", uuid.UUID(other), a)
+    for token in ("", "x", "%"):
+        async with db.vote_tx(token) as conn:
+            assert await conn.fetch("SELECT * FROM vote") == []
+    await ok(world["alice"].delete(f"/api/h/{a}/votes/{other}"))
 
 
 async def test_refuses_to_start_with_an_unsafe_role():

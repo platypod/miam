@@ -13,7 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import osm
-from api import auth, households, photos, places, recipes, week
+from api import auth, households, people, photos, places, recipes, tonight, votes, week
 from config import settings
 
 logging.basicConfig(force=True, level=environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
@@ -90,6 +90,10 @@ app.include_router(places.visit_router)
 app.include_router(places.map_router)
 app.include_router(photos.router)
 app.include_router(week.router)
+app.include_router(people.router)
+app.include_router(tonight.router)
+app.include_router(votes.router)
+app.include_router(votes.link_router)
 
 
 @app.get("/{path:path}", include_in_schema=False)
