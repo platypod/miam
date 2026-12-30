@@ -37,6 +37,7 @@ class Settings:
     data_dir: str
     places_url: str
     geocoder_url: str
+    business_url: str
     tile_url: str
     tile_attribution: str
     session_days: int = 30
@@ -76,6 +77,7 @@ def load() -> Settings:
         # Set to an empty value to turn off.
         places_url=environ.get("PLACES_URL", PLACES_URL),
         geocoder_url=environ.get("GEOCODER_URL", "https://data.geopf.fr/geocodage").rstrip("/"),
+        business_url=environ.get("BUSINESS_URL", "https://recherche-entreprises.api.gouv.fr").rstrip("/"),
         tile_url=environ.get("TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         tile_attribution=environ.get("TILE_ATTRIBUTION")
         or '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',

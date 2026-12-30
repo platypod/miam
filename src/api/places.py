@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, UploadFile
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from starlette.concurrency import run_in_threadpool
 
+import closures
 import geocode
 import hours
 import names
@@ -84,7 +85,7 @@ SELECT = """
            coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours,
            CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by {more}
     FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id LEFT JOIN household h ON h.id = p.household_id
-"""
+""" + closures.JOIN + " "
 
 
 def _values(body: PlaceBody) -> tuple:
@@ -105,7 +106,8 @@ async def list_places(household: CurrentHousehold):
     more = (", (SELECT count(*) FROM visit v WHERE v.place_id = p.id) AS visits"
             ", (SELECT max(visited_on) FROM visit v WHERE v.place_id = p.id) AS last_visit")
     async with household.tx() as conn:
-        rows = await conn.fetch(SELECT.format(more=more) + "ORDER BY lower(p.name), p.id", household.id)
+        rows = await conn.fetch(SELECT.format(more=more + closures.FIELDS) + "ORDER BY lower(p.name), p.id", household.id)
+        rows = [await closures.tell(conn, r) for r in rows]
     return [_with_hours(r) for r in rows]
 
 
@@ -314,20 +316,25 @@ async def import_places(body: ImportPlaces, household: CurrentHousehold):
 async def get_place(place_id: UUID, household: CurrentHousehold):
     async with household.tx() as conn:
         row = await conn.fetchrow(
-            SELECT.format(more=", p.notes, p.phone, p.website, p.source_url, p.siret") + "WHERE p.id = $2",
+            SELECT.format(more=", p.notes, p.phone, p.website, p.source_url, p.siret" + closures.FIELDS) + "WHERE p.id = $2",
             household.id, place_id)
         if not row:
             raise error(404, "not_found")
+        # A wrong choice made by hand shows up as a closure: it can be made again.
+        known = row["business"] == "open" or row["business"] == "closed" and row["osm_id"] is not None
+        row = await closures.tell(conn, row)
         visits = await conn.fetch(
             "SELECT id, visited_on, people, total::float8, notes FROM visit WHERE place_id = $1 "
             "ORDER BY visited_on DESC, id", place_id)
         dishes = await conn.fetch(
-            "SELECT visit_id, name, rating, price::float8, photo_id FROM dish WHERE visit_id = ANY($1) "
-            "ORDER BY position", [v["id"] for v in visits])
+            "SELECT d.id, d.visit_id, d.name, d.rating, d.price::float8, d.photo_id, d.recipe_id, r.title AS recipe "
+            "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.visit_id = ANY($1) ORDER BY d.position", [v["id"] for v in visits])
     out = _with_hours(row)
     out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"])
+    # Can be asked for by hand: nothing in the register is linked to this place yet.
+    out["can_check"] = bool(settings.business_url) and not known and row["lat"] is not None and not row["shared_by"]
     out["visits"] = [
-        {**dict(v), "dishes": [{k: d[k] for k in ("name", "rating", "price", "photo_id")}
+        {**dict(v), "dishes": [{k: d[k] for k in ("id", "name", "rating", "price", "photo_id", "recipe_id", "recipe")}
                                for d in dishes if d["visit_id"] == v["id"]]}
         for v in visits]
     return out
@@ -372,6 +379,46 @@ async def copy_place(place_id: UUID, household: CurrentHousehold):
     return {"id": new_id}
 
 
+class Seen(BaseModel):
+    key: text(100, 1)
+
+
+@router.put("/{place_id}/alert", status_code=204)
+async def answer_alert(place_id: UUID, body: Seen, household: CurrentHousehold):
+    """"It is still open": this alert is not shown again. A later one will be."""
+    async with household.tx() as conn:
+        if not await conn.fetchval("UPDATE place SET alert_seen = $3 WHERE id = $1 AND household_id = $2 RETURNING id",
+                                   place_id, household.id, body.key):
+            raise error(404, "not_found")
+
+
+@router.get("/{place_id}/business")
+async def find_business(place_id: UUID, household: CurrentHousehold):
+    """The establishments around a place, for the person to say which one it is."""
+    async with household.tx() as conn:
+        place = await conn.fetchrow("SELECT name, lat, lon FROM place WHERE id = $1 AND household_id = $2",
+                                    place_id, household.id)
+    if not place:
+        raise error(404, "not_found")
+    found = await closures.around(place["name"], place["lat"], place["lon"]) if place["lat"] is not None else []
+    if found is None:
+        raise error(424, "register_unreachable")
+    return found
+
+
+class Siret(BaseModel):
+    siret: Annotated[str, Field(pattern=r"^\d{14}$")]
+
+
+@router.put("/{place_id}/business", status_code=204)
+async def choose_business(place_id: UUID, body: Siret, household: CurrentHousehold):
+    async with household.tx() as conn:
+        if not await conn.fetchval("UPDATE place SET siret = $3 WHERE id = $1 AND household_id = $2 RETURNING id",
+                                   place_id, household.id, body.siret):
+            raise error(404, "not_found")
+    await closures.check(body.siret)
+
+
 @router.get("/{place_id}/shares")
 async def list_place_shares(place_id: UUID, household: CurrentHousehold):
     return await sharing.shares("place", place_id, household)
@@ -395,6 +442,7 @@ class Dish(BaseModel):
     rating: Rating | None = None
     price: Money | None = None
     photo_id: UUID | None = None
+    recipe_id: UUID | None = None  # our recipe for it
 
 
 class VisitBody(BaseModel):
@@ -408,9 +456,9 @@ class VisitBody(BaseModel):
 async def _write_dishes(conn: asyncpg.Connection, visit_id: UUID, body: VisitBody, household: Household) -> None:
     await conn.execute("DELETE FROM dish WHERE visit_id = $1 AND household_id = $2", visit_id, household.id)
     await conn.executemany(
-        "INSERT INTO dish (household_id, visit_id, position, name, rating, price, photo_id) "
-        "VALUES ($1, $2, $3, $4, $5, $6::float8, $7)",
-        [(household.id, visit_id, n, d.name, d.rating, d.price, d.photo_id) for n, d in enumerate(body.dishes)])
+        "INSERT INTO dish (household_id, visit_id, position, name, rating, price, photo_id, recipe_id) "
+        "VALUES ($1, $2, $3, $4, $5, $6::float8, $7, $8)",
+        [(household.id, visit_id, n, d.name, d.rating, d.price, d.photo_id, d.recipe_id) for n, d in enumerate(body.dishes)])
 
 
 @router.post("/{place_id}/visits", status_code=201)
@@ -452,5 +500,23 @@ async def delete_visit(visit_id: UUID, household: CurrentHousehold):
     async with household.tx() as conn:
         done = await conn.fetchval("DELETE FROM visit WHERE id = $1 AND household_id = $2 RETURNING id",
                                    visit_id, household.id)
+    if not done:
+        raise error(404, "not_found")
+
+
+class DishRecipe(BaseModel):
+    recipe_id: UUID | None
+
+
+@visit_router.put("/{visit_id}/dishes/{dish_id}/recipe", status_code=204)
+async def link_recipe(visit_id: UUID, dish_id: UUID, body: DishRecipe, household: CurrentHousehold):
+    """"Cook that dish": our recipe for something eaten outside."""
+    try:
+        async with household.tx() as conn:
+            done = await conn.fetchval(
+                "UPDATE dish SET recipe_id = $4 WHERE id = $1 AND visit_id = $2 AND household_id = $3 RETURNING id",
+                dish_id, visit_id, household.id, body.recipe_id)
+    except asyncpg.ForeignKeyViolationError:
+        done = None  # a recipe that is not ours
     if not done:
         raise error(404, "not_found")

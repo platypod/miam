@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+import closures
 import diet
 import hours
 import osm
@@ -79,8 +80,12 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             "  coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours, "
             "  (SELECT max(visited_on) FROM visit v WHERE v.place_id = p.id) AS visited_on, "
             "  (SELECT avg(total / cardinality(people))::float8 FROM visit v "
-            "   WHERE v.place_id = p.id AND total > 0 AND cardinality(people) > 0) AS price "
-            "FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id")
+            "   WHERE v.place_id = p.id AND total > 0 AND cardinality(people) > 0) AS price, p.osm_id "
+            f"{closures.FIELDS} FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id{closures.JOIN}")
+        places = [await closures.tell(conn, p) for p in places]
+        eaten_out = {r["recipe_id"]: r["name"] for r in await conn.fetch(
+            "SELECT d.recipe_id, p.name FROM dish d JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = v.place_id "
+            "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on", household.id)}
         around = await conn.fetch(
             f"SELECT {osm.FIELDS}, {osm.DISTANCE} AS distance FROM osm_place o "
             f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food') "
@@ -135,7 +140,10 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
                 o.why("minutes_unknown")
             suggest.stock_use(o, meal.foods, at_home, soon)
             suggest.tastes(o, meal.foods, eating)
+            suggest.season(o, meal, day.month)
             suggest.last_time(o, eaten.get(r["id"]), day)
+            if r["id"] in eaten_out and r["id"] not in eaten:
+                o.why("dish_out", place=eaten_out[r["id"]])
             if r["id"] in planned:
                 o.why("planned", date=planned[r["id"]])
             options.append(o)
@@ -167,6 +175,9 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
 
     if body.where != "home":
         for p in places:
+            if p["alert"] and p["alert"]["kind"] != "renamed":
+                drop("gone")
+                continue
             o = Option(f"place:{p['id']}", "place", p["name"], place_id=p["id"], cuisine=p["cuisine"])
             distance = _metres(body.lat, body.lon, p["lat"], p["lon"]) if body.lat is not None and p["lat"] is not None else None
             if body.budget and p["price"] and p["price"] > body.budget:
@@ -180,6 +191,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
                 o.why("rating", (p["rating"] - 3) / 1.5, n=p["rating"])
             elif p["status"] == "to_try":
                 o.why("to_try")
+                if p["waiting"]:
+                    o.why("waiting", date=p["waiting"])
             if p["price"]:
                 o.why("price", n=round(p["price"]))
             elif body.budget:

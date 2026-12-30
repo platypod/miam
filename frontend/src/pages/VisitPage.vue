@@ -19,10 +19,10 @@ const name = ref('')
 const members = ref<string[]>([])
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-interface DishForm { key: number; name: string; rating: number | null; price: number | ''; photo_id: string | null }
+interface DishForm { key: number; name: string; rating: number | null; price: number | ''; photo_id: string | null; recipe_id: string | null }
 const form = reactive({ visited_on: today, people: [] as string[], guests: '', total: '' as number | '', notes: '', dishes: [] as DishForm[] })
 let next = 0
-const addDish = () => form.dishes.push({ key: next++, name: '', rating: null, price: '', photo_id: null })
+const addDish = () => form.dishes.push({ key: next++, name: '', rating: null, price: '', photo_id: null, recipe_id: null })
 
 onMounted(() => run(async () => {
   const place = await api<Place>('GET', here(back))
@@ -41,7 +41,7 @@ const save = () => run(async () => {
   const body = {
     visited_on: form.visited_on, notes: form.notes, total: form.total === '' ? null : form.total,
     people: [...form.people, ...form.guests.split(',').map((g) => g.trim()).filter(Boolean)],
-    dishes: form.dishes.filter((d) => d.name.trim() || d.photo_id || d.rating || d.price !== '').map(({ name: dish, rating, price, photo_id }) => ({ name: dish.trim() || t('visits.dish'), rating, price: price === '' ? null : price, photo_id })),
+    dishes: form.dishes.filter((d) => d.name.trim() || d.photo_id || d.rating || d.price !== '').map(({ name: dish, rating, price, photo_id, recipe_id }) => ({ name: dish.trim() || t('visits.dish'), rating, price: price === '' ? null : price, photo_id, recipe_id })),
   }
   if (id) await api('PUT', here(`/visits/${id}`), body)
   else await api('POST', here(`${back}/visits`), body)

@@ -49,12 +49,16 @@ HOUSEHOLD_ROUTES = {
     ("PUT", "/api/h/{household_id}/places/{place_id}"): {"name": "Hacked"},
     ("DELETE", "/api/h/{household_id}/places/{place_id}"): None,
     ("POST", "/api/h/{household_id}/places/{place_id}/copy"): None,
+    ("PUT", "/api/h/{household_id}/places/{place_id}/alert"): {"key": "Hacked"},
+    ("GET", "/api/h/{household_id}/places/{place_id}/business"): None,
+    ("PUT", "/api/h/{household_id}/places/{place_id}/business"): {"siret": "1" * 14},
     ("GET", "/api/h/{household_id}/places/{place_id}/shares"): None,
     ("PUT", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
     ("DELETE", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
     ("POST", "/api/h/{household_id}/places/{place_id}/visits"): {"visited_on": "2026-01-01"},
     ("PUT", "/api/h/{household_id}/visits/{visit_id}"): {"visited_on": "2026-01-01"},
     ("DELETE", "/api/h/{household_id}/visits/{visit_id}"): None,
+    ("PUT", "/api/h/{household_id}/visits/{visit_id}/dishes/{dish_id}/recipe"): {"recipe_id": None},
     ("POST", "/api/h/{household_id}/photos"): None,
     ("GET", "/api/h/{household_id}/photos/{photo_id}"): None,
     ("GET", "/api/h/{household_id}/week"): None,
@@ -121,7 +125,8 @@ async def world(app, provider):
     await ok(alice.put(f"/api/h/{a}/places/{place}/shares/{f}"))
     photo = (await ok(alice.post(f"/api/h/{a}/photos", content=picture())))["id"]
     visit = (await ok(alice.post(f"/api/h/{a}/places/{place}/visits", json={
-        "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo}]})))["id"]
+        "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo, "recipe_id": recipe}]})))["id"]
+    dish = (await ok(alice.get(f"/api/h/{a}/places/{place}")))["visits"][0]["dishes"][0]["id"]
     # Planned and on the shopping list. Never shared, although the recipe is.
     entry, item, stock = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
     await ok(alice.post(f"/api/h/{a}/week/sync", json={"changes": [
@@ -145,7 +150,7 @@ async def world(app, provider):
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
-                "place_id": place, "visit_id": visit, "photo_id": photo,
+                "place_id": place, "visit_id": visit, "dish_id": dish, "photo_id": photo,
                 "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
@@ -356,7 +361,7 @@ async def test_a_vote_link_opens_that_vote_only(world, owner):
     async with db.vote_tx(world["token"]) as conn:
         assert [str(r["id"]) for r in await conn.fetch("SELECT id FROM vote")] == [world["ids"]["vote_id"]]
         assert len(await conn.fetch("SELECT * FROM vote_option")) == 2 and len(await conn.fetch("SELECT * FROM ballot")) == 1
-        for table in tables - {"schema_migration", "vote", "vote_option", "ballot", "osm_place", "reference_state"}:
+        for table in tables - {"schema_migration", "vote", "vote_option", "ballot", "osm_place", "reference_state", "business"}:
             assert await conn.fetch(f"SELECT * FROM {table}") == [], table
         assert await conn.execute("UPDATE vote SET title = 'x'") == "UPDATE 0"
         assert await conn.execute("DELETE FROM ballot") == "DELETE 0"

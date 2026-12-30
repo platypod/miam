@@ -47,6 +47,15 @@ export function loadFoods(): Promise<Map<string, Food>> {
 }
 export const foodName = (food: Food | undefined) => food?.[i18n.global.locale.value as 'fr' | 'en'] ?? ''
 
+/** What has a season among these foods, sorted for a month: 1 is January. */
+export function inSeason(ids: string[], foods: Map<string, Food>, month: number): { good: string[]; bad: string[] } {
+  const known = ids.filter((f) => foods.get(f)?.months)
+  const good = known.filter((f) => foods.get(f)!.months!.includes(month))
+  return { good, bad: known.filter((f) => !good.includes(f)) }
+}
+export const thisMonth = () => new Date().getMonth() + 1
+export const monthName = () => new Intl.DateTimeFormat(i18n.global.locale.value, { month: 'long' }).format(new Date())
+
 export function duration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60

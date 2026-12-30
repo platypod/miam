@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 6 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 7 are built.
 
 | Layer | Choice |
 |---|---|
@@ -85,6 +85,18 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 6 are
 - **A vote link opens one vote.** Use `db.vote_tx`, where PostgreSQL shows nothing else. Voters
   get titles and totals, not who refused. `/vote` must not call any other route: it may be the
   only page open to people outside an access gate.
+
+## Nutrition, seasons and closures
+
+- Sources, licences and changes made: `src/data/README.md`. Keep the credits there.
+- **An unknown value is empty, never a neighbour's.** `nutrition.py` names what it could not
+  weigh and gives no figure past a third of the recipe. A new food needs a line in
+  `nutrition.csv`; a test fails otherwise.
+- Dry and cooked legumes, rice and pasta have their own lines (`, sec` and `, cuit`).
+- `business` holds public facts and never says who follows them. The background job sees only
+  what `sirets_to_check()` returns; do not give `system_tx` access to `place`.
+- **"May have closed", never "closed"**, and never delete a place. Alerts are computed when read;
+  `place.alert_seen` keeps the one people answered.
 
 ## Photos
 

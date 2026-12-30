@@ -4,7 +4,7 @@ What to eat, at home or outside, for several households. Self-hosted, phone firs
 in French and English.
 
 **Status: early development.** Households, sharing, recipes, places to eat, the week's plan,
-the shopping list, the stock, suggestions and votes work. The full plan is in
+the shopping list, the stock, suggestions, votes, nutrition, seasons and closure alerts work. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -46,6 +46,9 @@ Miam refuses to start if the second one could bypass household separation.
   correction is remembered for the household.
 - Change the number of servings, search by title, tag or ingredient, and cook step by step
   with timers and the screen kept on. Leave that page open for a timer to ring.
+- **What is in season**, in France: a filter, and a note on each recipe.
+- **Nutrition per serving**, an estimate from raw ingredients and usual weights. Lines Miam
+  cannot weigh are named, and past a third of the recipe it gives no figure. Not health advice.
 
 ## Places to eat
 
@@ -57,6 +60,12 @@ Miam refuses to start if the second one could bypass household separation.
   lists hold no positions, so those places are found by name: check the town.
 - **Visits** keep the date, who came, each dish with its rating, price and photo. Sharing a
   place never shows its visits.
+- **Cook that dish**: link a dish eaten outside to one of your recipes, or add one. It then
+  comes up in the suggestions until you cook it.
+- **Closure alerts** (France): Miam compares your places with the company register every week,
+  and with OpenStreetMap. It says "maybe closed", since a change of owner looks the same, and
+  leaves the place out of the suggestions until you answer "still open". A place without a
+  company number can be matched by hand.
 
 Discovery covers **France**. The places come from
 [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), through an
@@ -66,7 +75,8 @@ downloaded once a week. Addresses come from the French
 
 **What leaves your server:** searches for an address, and the position of a place you save,
 go to the Géoplateforme. Map images are loaded by the browser from OpenStreetMap, which
-therefore sees the area you look at. The map server can be changed in `.env`, the
+therefore sees the area you look at. The company register receives the numbers of the
+establishments you follow, and a place's position when you search for it there. The map server can be changed in `.env`, the
 address service with `GEOCODER_URL`.
 
 ## Week and shopping
@@ -121,10 +131,13 @@ None needs an account, a key or a subscription, and Miam works without them:
 |---|---|---|
 | public.opendatasoft.com | the weekly list of places in France, from OpenStreetMap | the last list stays; add places by hand |
 | data.geopf.fr | addresses in France | type addresses, or tap the map |
+| recherche-entreprises.api.gouv.fr | places that closed for good, in France | no alert from the register |
 | tile.openstreetmap.org | the map's images | the map has no background |
 
-Each address is a setting (`PLACES_URL`, `GEOCODER_URL`, `TILE_URL`), and an empty one of the
-first two turns it off. Importing a recipe or a link reads that page only.
+Each address is a setting (`PLACES_URL`, `GEOCODER_URL`, `BUSINESS_URL`, `TILE_URL`), and an
+empty one of the first three turns it off. Nutrition and seasons ship with Miam: see
+[their sources and licences](src/data/README.md). "Search the web" on a dish opens DuckDuckGo in
+your browser, only when you tap it. Importing a recipe or a link reads that page only.
 
 ## Backups
 

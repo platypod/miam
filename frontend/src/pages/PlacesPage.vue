@@ -28,6 +28,7 @@ const found = computed(() => {
   return position.at ? list.sort((a, b) => (a.far ?? Infinity) - (b.far ?? Infinity)) : list
 })
 const pins = computed(() => found.value.filter(({ p }) => p.lat !== null).map(({ p }) => ({ id: p.id, name: p.name, lat: p.lat!, lon: p.lon!, strong: p.favourite || p.status === 'to_try' })))
+const alerts = computed(() => (places.value ?? []).filter((p) => p.alert))
 const lost = computed(() => found.value.length - pins.value.length)
 </script>
 
@@ -44,6 +45,10 @@ const lost = computed(() => found.value.length - pins.value.length)
   <p v-else-if="!places" class="soft">{{ $t('common.loading') }}</p>
   <p v-else-if="!places.length">{{ $t('places.empty') }}</p>
   <template v-else>
+    <section v-if="alerts.length" class="notice" style="margin-bottom: 12px">
+      <strong>{{ $t('closure.title') }}</strong>
+      <ul class="plain" style="margin: 4px 0"><li v-for="p in alerts" :key="p.id"><RouterLink :to="`/places/${p.id}`">{{ p.name }}</RouterLink> <span class="soft">{{ $t(`closure.short.${p.alert!.kind}`) }}</span></li></ul>
+    </section>
     <input v-model="search" type="search" :placeholder="$t('places.search')" :aria-label="$t('places.search')" />
     <div class="chips">
       <button v-for="f in (['to_try', 'visited', 'favourite', 'open'] as const)" :key="f" class="small" :class="{ quiet: filter !== f }" :aria-pressed="filter === f" @click="filter = filter === f ? '' : f">{{ $t(`places.${f}`) }}</button>
@@ -60,6 +65,7 @@ const lost = computed(() => found.value.length - pins.value.length)
           <span v-if="p.favourite" :aria-label="$t('places.favourite')">♥ </span>{{ p.name }} <StarRating v-if="p.rating" :model-value="p.rating" readonly />
           <span class="soft block">{{ [metres === null ? '' : showDistance(metres), $t(`places.${p.status}`), p.open === null ? '' : $t(p.open ? 'places.openNow' : 'places.closedNow'), ...p.cuisine.slice(0, 2).map(cuisineName), ...p.tags].filter(Boolean).join(' · ') }}</span>
           <span v-if="p.lat === null" class="flag block">{{ $t('places.locate') }}</span>
+          <span v-if="p.waiting" class="soft block">{{ $t('closure.waiting', { date: $d(new Date(`${p.waiting}T12:00:00`), 'long') }) }}</span>
           <span v-if="p.shared_by" class="soft block">{{ $t('recipes.sharedBy', { name: p.shared_by }) }}</span>
         </RouterLink>
       </li>

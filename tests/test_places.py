@@ -97,8 +97,10 @@ async def test_place_and_visits(eater):
     got = await ok(browser.get(f"{url}/places/{place}"))
     assert (got["status"], got["open"], len(got["week"])) == ("visited", True, 7)
     assert got["opening_hours"] == "Mo-Su 00:00-24:00"  # the refreshed ones win
+    assert all(d.pop("id") for d in got["visits"][0]["dishes"])
+    none = {"recipe_id": None, "recipe": None}
     assert got["visits"] == [{"id": visit_id, **visit, "dishes": [
-        visit["dishes"][0], {"name": "Tarte", "rating": None, "price": None, "photo_id": None}]}]
+        {**visit["dishes"][0], **none}, {**none, "name": "Tarte", "rating": None, "price": None, "photo_id": None}]}]
     listed = next(p for p in await ok(browser.get(f"{url}/places")) if p["id"] == place)
     assert (listed["visits"], listed["last_visit"]) == (1, "2026-05-01")
     await ok(browser.put(f"{url}/visits/{visit_id}", json={"visited_on": "2026-05-02"}))

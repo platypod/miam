@@ -5,9 +5,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, type Food, type Ingredient, type Linked, type Recipe, type Verdict } from '../api'
 import IngredientFix from '../IngredientFix.vue'
 import VerdictList from '../VerdictList.vue'
-import { duration, formatNumber, loadFoods, scaled } from '../recipe'
+import { duration, foodName, formatNumber, inSeason, loadFoods, monthName, scaled, thisMonth } from '../recipe'
 import { active, here } from '../session'
 import { cached } from '../store'
+import StarRating from '../StarRating.vue'
 import { useAction } from '../useAction'
 
 const { t } = useI18n()
@@ -34,6 +35,9 @@ const stepBy = computed(() => (recipe.value?.servings ? 1 : 0.5))
 const factor = computed(() => wanted.value / (recipe.value?.servings ?? 1))
 const unread = computed(() => recipe.value?.ingredients.filter((i) => i.status === 'unread').length ?? 0)
 const shown = computed(() => recipe.value?.ingredients.map((line) => ({ line, ...scaled(line, factor.value) })) ?? [])
+const season = computed(() => inSeason(recipe.value?.seasonal ?? [], foods.value, thisMonth()))
+const names = (ids: string[]) => ids.map((f) => foodName(foods.value.get(f))).join(', ')
+const figures = computed(() => (recipe.value?.nutrition?.kcal == null ? [] : (['protein', 'carbs', 'fat', 'fibre'] as const).map((k) => ({ k, grams: recipe.value!.nutrition![k] ?? 0 }))))
 const canFix = (line: Ingredient) => !recipe.value?.shared_by && line.status !== 'heading'
 async function fixed() {
   fixing.value = ''
@@ -120,10 +124,28 @@ const drop = () => run(async () => {
         </li>
       </ul>
     </template>
+    <p v-if="season.good.length" class="soft">{{ $t('season.good', { month: monthName(), foods: names(season.good) }) }}</p>
+    <p v-if="season.bad.length" class="soft">{{ $t('season.bad', { month: monthName(), foods: names(season.bad) }) }}</p>
     <template v-if="recipe.steps.length">
       <h2>{{ $t('recipes.steps') }}</h2>
       <ol class="steps"><li v-for="(s, n) in recipe.steps" :key="n">{{ s }}</li></ol>
     </template>
+    <details v-if="recipe.nutrition" class="card" style="margin-top: 20px">
+      <summary>{{ recipe.nutrition.kcal === null ? $t('nutrition.none') : $t(recipe.nutrition.servings ? 'nutrition.each' : 'nutrition.whole', { n: recipe.nutrition.kcal }) }}</summary>
+      <ul v-if="figures.length" class="plain" style="list-style: none; padding: 0"><li v-for="f in figures" :key="f.k" class="line"><span>{{ $t(`nutrition.${f.k}`) }}</span><span>{{ f.grams }} g</span></li></ul>
+      <template v-if="recipe.nutrition.missing.length">
+        <p class="soft" style="margin-bottom: 0">{{ $t(recipe.nutrition.kcal === null ? 'nutrition.tooMany' : 'nutrition.missing') }}</p>
+        <ul class="plain soft"><li v-for="(m, i) in recipe.nutrition.missing" :key="i">{{ m }}</li></ul>
+      </template>
+      <p class="soft">{{ $t('nutrition.help') }}</p>
+    </details>
+    <h2 v-if="recipe.dishes?.length">{{ $t('again.inspired') }}</h2>
+    <ul v-if="recipe.dishes?.length" class="list">
+      <li v-for="(x, i) in recipe.dishes" :key="i" class="link"><RouterLink :to="`/places/${x.place_id}`">
+        <img v-if="x.photo_id" class="thumb" :src="`/api${here(`/photos/${x.photo_id}`)}`" alt="" loading="lazy" />{{ x.name }} <StarRating v-if="x.rating" :model-value="x.rating" readonly />
+        <span class="soft block">{{ x.place }} · {{ $d(new Date(`${x.visited_on}T12:00:00`), 'long') }}</span>
+      </RouterLink></li>
+    </ul>
     <h2 v-if="recipe.notes">{{ $t('recipes.notes') }}</h2>
     <p v-if="recipe.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ recipe.notes }}</p>
 

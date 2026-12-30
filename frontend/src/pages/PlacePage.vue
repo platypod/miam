@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type Linked, type Place, type Visit } from '../api'
+import { api, type Business, type Linked, type Place, type Visit } from '../api'
+import CookAgain from '../CookAgain.vue'
 import { cuisineName } from '../cuisines'
 import MapView from '../MapView.vue'
 import { active, here } from '../session'
@@ -35,6 +36,10 @@ const total = (v: Visit) => v.total ?? (v.dishes.some((x) => x.price !== null) ?
 const toggle = (id: string) => run(() => api(shares.value.includes(id) ? 'DELETE' : 'PUT', here(`${path}/shares/${id}`)).then(load))
 const remove = () => { if (confirm(t('places.confirmDelete'))) run(async () => { await api('DELETE', here(path)); router.replace('/places') }) }
 const keep = () => run(async () => { router.replace(`/places/${(await api<{ id: string }>('POST', here(`${path}/copy`))).id}`) })
+const nearby = ref<Business[] | null>(null)
+const stillOpen = () => run(async () => { await api('PUT', here(`${path}/alert`), { key: place.value!.alert!.key }); await load() })
+const look = () => run(async () => { nearby.value = await api<Business[]>('GET', here(`${path}/business`), undefined, 25_000) })
+const choose = (b: Business) => run(async () => { await api('PUT', here(`${path}/business`), { siret: b.siret }); nearby.value = null; await load() })
 const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${active.value!.id}`)); router.replace('/places') })
 </script>
 
@@ -44,6 +49,10 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
   <template v-if="place">
     <h1>{{ place.name }}</h1>
     <p v-if="place.shared_by" class="soft">{{ $t('recipes.sharedBy', { name: place.shared_by }) }}</p>
+    <section v-if="place.alert" class="notice">
+      {{ $t(`closure.${place.alert.kind}`, { date: place.alert.date ? d(day(place.alert.date), 'long') : '?', name: place.alert.name ?? '' }) }}
+      <div v-if="!place.shared_by" class="actions" style="margin: 8px 0 4px"><button class="quiet small" :disabled="busy" @click="stillOpen">{{ $t(place.alert.kind === 'renamed' ? 'closure.sameName' : 'closure.stillOpen') }}</button></div>
+    </section>
     <p class="soft"><span v-if="place.favourite">♥ </span>{{ [$t(`places.${place.status}`), ...place.cuisine.map(cuisineName), ...place.tags].join(' · ') }} <StarRating v-if="place.rating" :model-value="place.rating" readonly /></p>
     <p v-if="place.address">{{ place.address }}</p>
     <p><strong>{{ $t(place.open === null ? 'places.hoursUnknown' : place.open ? 'places.openNow' : 'places.closedNow') }}</strong></p>
@@ -84,9 +93,19 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
           <img v-if="x.photo_id" :src="`/api${here(`/photos/${x.photo_id}`)}`" :alt="x.name" loading="lazy" />
           <span>{{ x.name }} <StarRating v-if="x.rating" :model-value="x.rating" readonly /></span>
           <span v-if="x.price !== null" class="soft">{{ n(x.price, 'money') }}</span>
+          <CookAgain :dish="x" :visit="v.id" @changed="run(load)" />
         </div>
         <p v-if="total(v) !== null" class="soft">{{ $t('visits.sum', { sum: n(total(v)!, 'money') }) }}</p>
       </article>
+      <template v-if="place.can_check">
+        <h2>{{ $t('closure.follow') }}</h2>
+        <template v-if="!nearby"><p class="soft">{{ $t('closure.followHelp') }}</p><button class="quiet" :disabled="busy" @click="look">{{ $t('closure.look') }}</button></template>
+        <p v-else-if="!nearby.length">{{ $t('closure.none') }}</p>
+        <ul v-else class="list"><li v-for="b in nearby" :key="b.siret">
+          <span>{{ b.name }}<span class="soft block">{{ b.address }}</span><span v-if="b.state === 'closed'" class="flag block">{{ $t('closure.closedOn', { date: d(day(b.closed_on!), 'long') }) }}</span></span>
+          <button class="quiet small" :disabled="busy" :aria-label="`${$t('closure.thisOne')} ${b.name}`" @click="choose(b)">{{ $t('closure.thisOne') }}</button>
+        </li></ul>
+      </template>
       <h2>{{ $t('recipes.share') }}</h2>
       <p class="soft">{{ $t(links.length ? 'places.shareHelp' : 'recipes.shareNone') }}</p>
       <ul v-if="links.length" class="list">

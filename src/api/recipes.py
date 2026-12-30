@@ -11,7 +11,9 @@ from starlette.concurrency import run_in_threadpool
 
 import importer
 import ingredients
+import nutrition
 import photos
+import seasons
 from api import sharing
 from api.deps import CurrentAccount, CurrentHousehold, Household, error
 from fetch import FetchError, fetch_image, fetch_page
@@ -48,7 +50,8 @@ class RecipeBody(BaseModel):
 @food_router.get("")
 async def list_foods(_: CurrentAccount):
     """The foods the app knows. Common to everyone."""
-    return [{"id": f.id, "fr": f.fr, "en": f.en, "aisle": f.aisle, "days": ingredients.keeping(f.id)[1]}
+    return [{"id": f.id, "fr": f.fr, "en": f.en, "aisle": f.aisle, "days": ingredients.keeping(f.id)[1],
+             "months": sorted(seasons.months().get(f.id, ())) or None}
             for f in ingredients.foods().values()]
 
 
@@ -64,10 +67,18 @@ LINE = "id, raw, status, quantity, quantity_max, unit, food, qty_start, qty_end"
 @router.get("")
 async def list_recipes(household: CurrentHousehold):
     # Row-level security limits this to our own recipes and those shared with us.
-    foods = ", ARRAY(SELECT DISTINCT i.food FROM ingredient i WHERE i.recipe_id = r.id AND i.food IS NOT NULL) AS foods"
+    lines = ", ARRAY(SELECT i.food || E'\\t' || i.raw FROM ingredient i WHERE i.recipe_id = r.id AND i.food IS NOT NULL) AS lines"
     async with household.tx() as conn:
-        rows = await conn.fetch(SELECT.format(more=foods) + "ORDER BY lower(r.title), r.id", household.id)
-    return [dict(r) for r in rows]
+        rows = await conn.fetch(SELECT.format(more=lines) + "ORDER BY lower(r.title), r.id", household.id)
+    return [_with_foods(r) for r in rows]
+
+
+def _with_foods(row: asyncpg.Record) -> dict:
+    out, read = dict(row), {}
+    for line in out.pop("lines"):
+        food, raw = line.split("\t", 1)
+        read.setdefault(food, []).append(raw)
+    return {**out, "foods": sorted(read), "seasonal": sorted(seasons.fresh(read))}
 
 
 async def _write_lines(conn: asyncpg.Connection, household: Household, recipe_id: UUID, raws: list[str]) -> None:
@@ -169,7 +180,17 @@ async def get_recipe(recipe_id: UUID, household: CurrentHousehold):
         if not row:
             raise error(404, "not_found")
         lines = await conn.fetch(f"SELECT {LINE} FROM ingredient WHERE recipe_id = $1 ORDER BY position", recipe_id)
-    return {**dict(row), "ingredients": [dict(i) for i in lines]}
+        # Only ours: visits are never shared.
+        dishes = await conn.fetch(
+            "SELECT d.name, d.photo_id, d.rating, v.visited_on, p.id AS place_id, p.name AS place "
+            "FROM dish d JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = v.place_id "
+            "WHERE d.recipe_id = $1 AND d.household_id = $2 ORDER BY v.visited_on DESC, d.id", recipe_id, household.id)
+    read = {}
+    for line in lines:
+        if line["food"]:
+            read.setdefault(line["food"], []).append(line["raw"])
+    return {**dict(row), "ingredients": [dict(i) for i in lines], "seasonal": sorted(seasons.fresh(read)), "dishes": [dict(d) for d in dishes],
+            "nutrition": nutrition.estimate(lines, row["servings"])}
 
 
 @router.put("/{recipe_id}", status_code=204)

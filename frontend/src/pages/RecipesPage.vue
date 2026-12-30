@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import type { Food, RecipeSummary } from '../api'
-import { duration, foodName, loadFoods, plain, searchWords } from '../recipe'
+import { duration, foodName, inSeason, loadFoods, monthName, plain, searchWords, thisMonth } from '../recipe'
 import { active, here } from '../session'
 import { cached } from '../store'
 import { useAction } from '../useAction'
@@ -11,11 +11,16 @@ const recipes = ref<RecipeSummary[] | null>(null)
 const foods = ref(new Map<string, Food>())
 const search = ref('')
 const tag = ref('')
+const season = ref(false)
 onMounted(() => run(async () => {
   [recipes.value, foods.value] = await Promise.all([cached<RecipeSummary[]>(here('/recipes')), loadFoods()])
 }))
 
 const tags = computed(() => [...new Set(recipes.value?.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)))
+// At least one fruit or vegetable of the month, and none out of season.
+const seasonal = (r: RecipeSummary) => { const { good, bad } = inSeason(r.seasonal ?? [], foods.value, thisMonth()); return good.length > 0 && !bad.length }
+const hasSeasons = computed(() => recipes.value?.some((r) => r.seasonal?.length))
+const nowGrowing = computed(() => inSeason([...foods.value.keys()], foods.value, thisMonth()).good.map((f) => foodName(foods.value.get(f))).sort((a, b) => a.localeCompare(b)).join(', '))
 // Every word typed must be found somewhere: title, tag or ingredient, in either language.
 const searchable = computed(() => (recipes.value ?? []).map((r) => ({
   recipe: r,
@@ -23,7 +28,7 @@ const searchable = computed(() => (recipes.value ?? []).map((r) => ({
 })))
 const found = computed(() => {
   const words = searchWords(search.value)
-  return searchable.value.filter(({ recipe, text }) => (!tag.value || recipe.tags.includes(tag.value)) && words.every((w) => text.includes(w))).map((s) => s.recipe)
+  return searchable.value.filter(({ recipe, text }) => (!tag.value || recipe.tags.includes(tag.value)) && (!season.value || seasonal(recipe)) && words.every((w) => text.includes(w))).map((s) => s.recipe)
 })
 const about = (r: RecipeSummary) => {
   const minutes = (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0)
@@ -46,9 +51,11 @@ const because = (r: RecipeSummary) => {
   <p v-else-if="!recipes.length">{{ $t('recipes.empty') }}</p>
   <template v-else>
     <input v-model="search" type="search" :placeholder="$t('recipes.search')" :aria-label="$t('recipes.search')" />
-    <div v-if="tags.length" class="chips">
+    <div v-if="tags.length || hasSeasons" class="chips">
+      <button v-if="hasSeasons" class="small" :class="{ quiet: !season }" :aria-pressed="season" @click="season = !season">{{ $t('season.filter') }}</button>
       <button v-for="name in tags" :key="name" class="small" :class="{ quiet: tag !== name }" :aria-pressed="tag === name" @click="tag = tag === name ? '' : name">{{ name }}</button>
     </div>
+    <p v-if="season" class="soft">{{ $t('season.now', { month: monthName(), foods: nowGrowing }) }}</p>
     <p v-if="!found.length" role="status">{{ $t('recipes.noMatch') }}</p>
     <ul v-else class="list" style="margin-top: 12px">
       <li v-for="r in found" :key="r.id" class="link">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type Draft, type Recipe } from '../api'
+import { api, ApiError, type Draft, type Recipe } from '../api'
 import PhotoField from '../PhotoField.vue'
 import { here } from '../session'
 import { useAction } from '../useAction'
@@ -53,6 +53,13 @@ const save = () => run(async () => {
   }
   if (id) await api('PUT', here(`/recipes/${id}`), body)
   const target = id ?? (await api<{ id: string }>('POST', here('/recipes'), body)).id
+  // "Cook that dish": the new recipe is for something eaten outside.
+  const { visit, dish } = route.query
+  if (!id && visit && dish) {
+    await api('PUT', here(`/visits/${visit}/dishes/${dish}/recipe`), { recipe_id: target }).catch((e) => {
+      if (!(e instanceof ApiError)) throw e // the recipe is saved: the visit may have changed since
+    })
+  }
   router.replace(`/recipes/${target}`)
 })
 </script>

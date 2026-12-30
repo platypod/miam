@@ -10,12 +10,14 @@ from datetime import date
 
 import diet
 import ingredients
+import seasons
 import shopping
 
 WEIGHTS = {
     "leftover": 5, "expires": 3, "uses_soon": 3, "all_home": 3, "missing": -1,
     "likes": 1.5, "dislikes": -3, "recent": -4, "long_ago": 1, "planned": -4,
     "check": -2, "favourite": 2, "rating": 1.5, "to_try": 1, "cuisine": 2, "near": 2, "price": 0, "new_place": -1.5,
+    "in_season": 1, "out_season": -1, "dish_out": 1.5, "waiting": 1,
 }
 SHOWN = 4
 
@@ -109,6 +111,14 @@ def stock_use(option: Option, foods: set[str], at_home: set[str], soon: set[str]
         option.why("missing", min(len(missing), 6), n=len(missing), foods=sorted(missing)[:3])
     elif foods:
         option.why("all_home")
+
+
+def season(option: Option, meal: diet.Dish, month: int) -> None:
+    good, bad = seasons.judge({f: raws for f, raws in meal.lines.items() if f in meal.foods}, month)
+    if good:
+        option.why("in_season", min(len(good), 2), foods=sorted(good))
+    if bad:
+        option.why("out_season", min(len(bad), 2), foods=sorted(bad))
 
 
 def _daily(key: str, day: date) -> float:

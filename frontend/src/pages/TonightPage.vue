@@ -68,7 +68,7 @@ function reason(r: Reason): string {
   return t(`tonight.why.${r.code}`, {
     n: r.code === 'minutes' ? duration(r.n!) : r.code === 'price' ? n(r.n!, 'money') : r.code === 'rating' ? r.n!.toLocaleString(locale.value) : r.n ?? '',
     foods: names(r.foods ?? []), people: (r.people ?? []).join(', '), date: r.date ? d(asDate(r.date), 'short') : '',
-    distance: r.metres === undefined ? '' : showDistance(r.metres), cuisines: (r.cuisines ?? []).map(cuisineName).join(', '),
+    distance: r.metres === undefined ? '' : showDistance(r.metres), place: r.place ?? '', cuisines: (r.cuisines ?? []).map(cuisineName).join(', '),
   }, r.code === 'missing' ? r.n! : 1)
 }
 const kind = (o: TonightOption) => (o.kind === 'leftover' ? t('week.kind.leftover') : o.home ? t('tonight.home') : [t('tonight.out'), ...(o.cuisine ?? []).slice(0, 2).map(cuisineName)].join(' · '))

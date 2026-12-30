@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
+import closures
 import db
 import osm
 from api import auth, households, people, photos, places, recipes, tonight, votes, week
@@ -40,10 +41,11 @@ async def lifespan(_: FastAPI):
     await db.connect()
     if await auth.setup_required():
         log.warning("No account yet. Open %s and use setup code: %s", settings.public_url, auth.setup_code)
-    refresher = asyncio.create_task(osm.keep_fresh())
+    refreshers = [asyncio.create_task(osm.keep_fresh()), asyncio.create_task(closures.keep_fresh())]
     yield
-    refresher.cancel()
-    await asyncio.gather(refresher, return_exceptions=True)
+    for refresher in refreshers:
+        refresher.cancel()
+    await asyncio.gather(*refreshers, return_exceptions=True)
     await db.disconnect()
 
 
