@@ -27,6 +27,8 @@ HOUSEHOLD_ROUTES = {
     ("DELETE", "/api/h/{household_id}/links/{other_id}"): None,
     ("GET", "/api/h/{household_id}/recipes"): None,
     ("POST", "/api/h/{household_id}/recipes"): {"title": "Hacked"},
+    ("POST", "/api/h/{household_id}/recipes/import"): {"url": "http://127.0.0.1/"},
+    ("PATCH", "/api/h/{household_id}/recipes/{recipe_id}/ingredients/{ingredient_id}"): {"food": "ail"},
     ("GET", "/api/h/{household_id}/recipes/{recipe_id}"): None,
     ("PUT", "/api/h/{household_id}/recipes/{recipe_id}"): {"title": "Hacked"},
     ("DELETE", "/api/h/{household_id}/recipes/{recipe_id}"): None,
@@ -48,6 +50,8 @@ OTHER_ROUTES = {
     # Only about the signed-in account
     ("GET", "/api/me"), ("PATCH", "/api/me"), ("POST", "/api/me/password"),
     ("GET", "/api/households"), ("POST", "/api/households"),
+    # Reference data, common to everyone
+    ("GET", "/api/foods"),
     # Administrators only; accounts, never household content
     ("GET", "/api/admin/accounts"), ("PATCH", "/api/admin/accounts/{account_id}"),
     ("POST", "/api/admin/accounts/{account_id}/reset-password"), ("POST", "/api/admin/invitations"),
@@ -65,13 +69,14 @@ async def world(app, provider):
     a, m = await new_household(alice, "Alice"), await new_household(mallory, "Mallory")
     f = await new_household(friend, "Friend")
     await link(alice, a, friend, f)
-    recipe = await new_recipe(alice, a, "Secret stew", notes="private")
+    recipe = await new_recipe(alice, a, "Secret stew", notes="private", ingredients=["2 oignons"])
+    lines = (await ok(alice.get(f"/api/h/{a}/recipes/{recipe}")))["ingredients"]
     await ok(alice.put(f"/api/h/{a}/recipes/{recipe}/shares/{f}"))
     await invite(alice, a, "member")
     invitation = (await ok(alice.get(f"/api/h/{a}/invitations")))[0]["id"]
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m,
-        "ids": {"recipe_id": recipe, "invitation_id": invitation, "other_id": f,
+        "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 

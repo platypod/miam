@@ -71,6 +71,7 @@ async def health():
 app.include_router(auth.router)
 app.include_router(households.router)
 app.include_router(recipes.router)
+app.include_router(recipes.food_router)
 
 
 @app.get("/{path:path}", include_in_schema=False)
