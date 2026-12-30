@@ -80,14 +80,15 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             "  coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours, "
             "  (SELECT max(visited_on) FROM visit v WHERE v.place_id = p.id) AS visited_on, "
             "  (SELECT avg(total / cardinality(people))::float8 FROM visit v "
-            "   WHERE v.place_id = p.id AND total > 0 AND cardinality(people) > 0) AS price, p.osm_id "
+            "   WHERE v.place_id = p.id AND total > 0 AND cardinality(people) > 0) AS price, p.osm_id, "
+            f"{hours.CLOSED_PLACE} "
             f"{closures.FIELDS} FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id{closures.JOIN}")
         places = [await closures.tell(conn, p) for p in places]
         eaten_out = {r["recipe_id"]: r["name"] for r in await conn.fetch(
             "SELECT d.recipe_id, p.name FROM dish d JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = v.place_id "
             "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on", household.id)}
         around = await conn.fetch(
-            f"SELECT {osm.FIELDS}, {osm.DISTANCE} AS distance FROM osm_place o "
+            f"SELECT {osm.FIELDS}, {hours.CLOSED_OSM}, {osm.DISTANCE} AS distance FROM osm_place o "
             f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food') "
             "AND NOT EXISTS (SELECT 1 FROM place p WHERE p.osm_id = o.id) ORDER BY distance LIMIT 200",
             body.lat, body.lon, float(body.max_distance)) if body.lat is not None and body.where != "home" else []
@@ -158,7 +159,7 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             return drop("far") or False
         if ("vegan" in diets and p["vegan"] is False) or ("vegetarian" in diets and p["vegetarian"] is False):
             return drop("allergy") or False
-        is_open = hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at)
+        is_open = hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at, p["closed_days"])
         if is_open is False:
             return drop("closed") or False
         o.why("open" if is_open else "hours_unknown")
@@ -206,7 +207,7 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             facts = {k: p[k] for k in ("osm_id", "name", "lat", "lon", "cuisine", "phone", "website", "opening_hours", "siret")}
             o = Option(f"osm:{p['osm_id']}", "place", p["name"], place_id=None, cuisine=p["cuisine"], found=facts)
             # Unknown places are many: keep those surely open.
-            if hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at) and outside(o, p, p["distance"]):
+            if hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at, p["closed_days"]) and outside(o, p, p["distance"]):
                 o.why("new_place")
                 if body.budget:
                     o.why("price_unknown")

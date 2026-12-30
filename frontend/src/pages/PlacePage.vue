@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Business, type Linked, type Place, type Visit } from '../api'
+import ClosedDays from '../ClosedDays.vue'
 import CookAgain from '../CookAgain.vue'
 import { cuisineName } from '../cuisines'
 import MapView from '../MapView.vue'
@@ -59,7 +60,7 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
     <details v-if="place.week" class="card">
       <summary>{{ $t('places.hours') }}</summary>
       <ul class="plain" style="list-style: none; padding: 0">
-        <li v-for="w in place.week" :key="w.date" class="line"><span>{{ d(day(w.date), 'weekday') }}</span><span>{{ w.spans.length ? w.spans.map((s) => s.join(' – ')).join(', ') : $t('places.closedNow') }}</span></li>
+        <li v-for="w in place.week" :key="w.date" class="line"><span>{{ d(day(w.date), 'weekday') }}</span><span>{{ w.spans.length ? w.spans.map((s) => s.join(' – ')).join(', ') : $t(w.exceptional ? 'closedDays.exceptional' : 'places.closedNow') }}</span></li>
       </ul>
       <p class="soft">{{ $t('places.hoursSource') }}</p>
     </details>
@@ -72,6 +73,7 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
     <p v-if="place.source_url" class="soft"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ $t('places.source') }}</a></p>
     <MapView v-if="pins.length" :pins="pins" style="height: 220px; margin-top: 12px" />
     <p v-if="place.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ place.notes }}</p>
+    <ClosedDays :place="place" @changed="run(load)" />
 
     <div v-if="place.shared_by" class="actions">
       <button :disabled="busy" @click="keep">{{ $t('recipes.keep') }}</button>

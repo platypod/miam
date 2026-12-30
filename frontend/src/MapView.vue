@@ -18,7 +18,7 @@ function draw(fit: boolean) {
   if (!map || !layer) return
   layer.clearLayers()
   for (const pin of props.pins) {
-    const dot = L.circleMarker([pin.lat, pin.lon], { radius: 10, weight: 2, color: '#fff', fillColor: pin.strong ? '#c2410c' : '#75594a', fillOpacity: 0.95 })
+    const dot = L.circleMarker([pin.lat, pin.lon], { radius: 10, weight: 2, color: '#fff', fillColor: color(pin.strong ? '--accent' : '--soft'), fillOpacity: 0.95 })
     dot.bindTooltip(document.createTextNode(pin.name) as unknown as HTMLElement) // never HTML: names come from others
     if (!props.pick) dot.on('click', () => emit('select', pin.id))
     dot.addTo(layer)

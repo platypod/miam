@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { startPage } from './look'
 import { active, refresh, session } from './session'
 
 const router = createRouter({
   history: createWebHistory(),
+  // A new page opens at its top. The week goes to today by itself.
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path || to.path === '/week' ? false : { top: 0 }),
   routes: [
-    { path: '/', redirect: '/week' },
+    { path: '/', component: () => import('./pages/WeekPage.vue') }, // sent on to the opening page below
     { path: '/login', component: () => import('./pages/LoginPage.vue'), meta: { open: true } },
     { path: '/join', component: () => import('./pages/JoinPage.vue'), meta: { open: true } },
     { path: '/welcome', component: () => import('./pages/WelcomePage.vue'), meta: { alone: true } },
@@ -56,6 +59,7 @@ router.beforeEach(async (to) => {
   const next = pendingOr('')
   if (next && next !== to.path) return next
   if (!active.value && !to.meta.alone) return '/welcome'
+  if (to.path === '/') return { path: startPage(), replace: true }
 })
 
 function pendingOr(fallback: string): string {

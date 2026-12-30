@@ -5,6 +5,7 @@ import { api, type AdminAccount, type AuthConfig, type Me } from '../api'
 import type { Language } from '../i18n'
 import { setLanguage } from '../i18n'
 import InviteLink from '../InviteLink.vue'
+import LookSettings from '../LookSettings.vue'
 import { active, forget, session, toLogin } from '../session'
 import { useAction } from '../useAction'
 import { unsent } from '../week'
@@ -55,6 +56,8 @@ const resetPassword = (a: AdminAccount) => {
   <p v-if="active"><RouterLink to="/household">‹ {{ $t('nav.household') }}</RouterLink></p>
   <h1>{{ $t('settings.title') }}</h1>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+  <LookSettings />
 
   <h2>{{ $t('settings.profile') }}</h2>
   <form @submit.prevent="save">

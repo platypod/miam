@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { api, ApiError, type Household, type Me } from './api'
 import { i18n, setLanguage } from './i18n'
+import { forgetLook, useLook } from './look'
 import { eraseStore, openStore } from './store'
 
 const ACTIVE = 'miam.household'
@@ -29,6 +30,7 @@ async function ask() {
   try {
     const [me, households] = await Promise.all([api<Me>('GET', '/me', undefined, 20_000), api<Household[]>('GET', '/households', undefined, 20_000)])
     use({ me, households })
+    useLook(me)
     localStorage.setItem(COPY, JSON.stringify({ me, households }))
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error
@@ -52,6 +54,7 @@ export async function refresh() {
 /** Leaves nothing of the account on this device. */
 export function forget() {
   localStorage.removeItem(COPY)
+  forgetLook()
   eraseStore()
 }
 

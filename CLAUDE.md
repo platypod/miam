@@ -43,6 +43,11 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 
 - `osm_place` is a copy of public data, replaced every week by `osm.py`. A saved `place` has
   its own copy of the facts, so it survives a place that leaves OpenStreetMap.
+- **Closed days are the only thing a household writes that all others read.** They hang on the
+  OpenStreetMap number, never on a household, and nothing records or tells who wrote them. Do not
+  add a free text to them: it would be a way to publish. `hours.py` puts them over the usual hours.
+- **Bound every search in opening hours**: `next_change()` takes seconds on a place that never
+  closes, and the whole server waits.
 - **Unknown is not closed.** `open` is true, false or null, and the screens say "unknown".
 - **Visits and dishes are never shared**, even when their place is.
 - A place found by name only is marked `guessed`: people must be able to see it and refuse it.
@@ -111,6 +116,13 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 - Never log an address that carries a search or a position (`httpx` logs are off for that).
 - `scripts/restore.sh` restores beside the current database, then swaps. Never `--clean` over it:
   tables from newer migrations would stay, and the migration would fail at startup.
+
+## Words and looks
+
+- Labels are neutral, never chatty: "Idées de repas", not "On mange quoi ?". Buttons say the
+  action ("Choisir ce repas"). French uses "vous".
+- Colours come from the variables in `style.css` only. A new palette goes there, in `look.ts`, in
+  the migration's CHECK and in `auth.py`; `look.test.ts` checks that it can be read.
 
 ## Other conventions
 

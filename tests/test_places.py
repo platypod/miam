@@ -1,5 +1,6 @@
 import io
 import json
+import time
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -203,11 +204,13 @@ def test_hours():
     assert hours.is_open("", *lyon, noon) is hours.is_open("midi et soir", *lyon, noon) is None
     assert hours.is_open(text, None, None, noon) is None
     week = hours.week(text, *lyon, noon)
-    assert week[0] == {"date": "2026-12-30", "spans": [["12:00", "14:00"], ["19:00", "22:30"]]}
-    assert week[2] == {"date": "2027-01-01", "spans": []}  # a public holiday
+    assert week[0] == {"date": "2026-12-30", "spans": [["12:00", "14:00"], ["19:00", "22:30"]], "exceptional": False}
+    assert week[2] == {"date": "2027-01-01", "spans": [], "exceptional": False}  # a public holiday
     assert week[3]["spans"] == [["19:00", "02:00"]] and week[4]["spans"] == []
+    started = time.monotonic()
     for always in ("24/7", "Mo-Su 00:00-24:00"):
         assert {tuple(d["spans"][0]) for d in hours.week(always, *lyon, noon)} == {("00:00", "24:00")}
+    assert time.monotonic() - started < 0.5  # it took 4 seconds, and the whole server waited
 
 
 # ------------------------------------------------------------------- links

@@ -71,6 +71,10 @@ Miam refuses to start if the second one could bypass household separation.
   place never shows its visits.
 - **Cook that dish**: link a dish eaten outside to one of your recipes, or add one. It then
   comes up in the suggestions until you cook it.
+- **Closed days**: holidays, works, a bank holiday. Anyone adds them on a place, and it then
+  counts as closed: in the lists, the suggestions and the week. On a place known to
+  OpenStreetMap, **every household on the server sees them**, without knowing who wrote them,
+  and can delete a wrong one. A place typed in by hand keeps them between those who see it.
 - **Closure alerts** (France): Miam compares your places with the company register every week,
   and with OpenStreetMap. It says "maybe closed", since a change of owner looks the same, and
   leaves the place out of the suggestions until you answer "still open". A place without a
@@ -101,12 +105,12 @@ address service with `GEOCODER_URL`.
 
 Offline use needs HTTPS. Signing out erases what the phone kept.
 
-## At home
+## Supplies
 
 A stock that asks for little, and never claims to be exact:
 
 - **Ticking an item while shopping** adds it, with an estimated date. Unticking removes it.
-- **"Cooked it"** suggests what is finished and what is left. You correct it, and say how many
+- **"Mark as cooked"** suggests what is finished and what is left. You correct it, and say how many
   portions remain: they become leftovers you can plan.
 - What should be eaten soon comes first, with recipes that use it. Past its date, Miam asks
   "still there?" instead of dropping it.
@@ -117,7 +121,7 @@ packet wins: type it in. They follow [foodsafety.gov](https://www.foodsafety.gov
 for raw meat and fish and [sante.fr](https://www.sante.fr/petit-guide-de-la-conservation-des-aliments-et-regles-dhygiene)
 for leftovers; the others are our own.
 
-## What shall we eat?
+## Meal ideas
 
 - **Suggestions** mix home and outside, each with its reasons. The rules are fixed and shown
   on the page: no AI, no outside service.
@@ -131,6 +135,11 @@ the written ingredients". It reads recipes, not labels, and knows nothing about 
 If an access gate (Authelia, oauth2-proxy...) stands in front of Miam, voters without an
 account need these paths left open: `/vote`, `/api/vote/open`, `/api/vote/cast`, `/assets/`
 and `/icon.svg`. They give the app's public code and, with a valid link, one vote.
+
+## Settings
+
+Each person chooses their theme (light, dark or the phone's), colour, text size, opening page
+and language. The choices follow the account on every device.
 
 ## Outside services
 

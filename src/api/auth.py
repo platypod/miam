@@ -263,11 +263,19 @@ class Me(BaseModel):
     is_admin: bool
     language: Literal["fr", "en"]
     local: bool
+    theme: str
+    palette: str
+    text_size: str
+    start_page: str
 
 
 class MeUpdate(BaseModel):
     name: Name | None = None
     language: Literal["fr", "en"] | None = None
+    theme: Literal["auto", "light", "dark"] | None = None
+    palette: Literal["orange", "green", "blue", "purple", "grey"] | None = None
+    text_size: Literal["normal", "large", "larger"] | None = None
+    start_page: Literal["week", "tonight", "shopping", "recipes", "places"] | None = None
 
 
 class PasswordChange(BaseModel):
@@ -284,9 +292,10 @@ async def me(account: CurrentAccount):
 async def update_me(body: MeUpdate, account: CurrentAccount, request: Request):
     async with db.tx(account.id) as conn:
         await conn.execute(
-            "UPDATE account SET name = coalesce($2, name), language = coalesce($3, language) "
+            "UPDATE account SET name = coalesce($2, name), language = coalesce($3, language), theme = coalesce($4, theme), "
+            "palette = coalesce($5, palette), text_size = coalesce($6, text_size), start_page = coalesce($7, start_page) "
             "WHERE id = $1",
-            account.id, body.name, body.language,
+            account.id, body.name, body.language, body.theme, body.palette, body.text_size, body.start_page,
         )
     return await current_account(request)
 

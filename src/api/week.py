@@ -152,7 +152,9 @@ async def _state(conn: asyncpg.Connection, household: Household) -> dict:
     entries = await conn.fetch(
         "SELECT e.id, e.day, e.meal, e.kind, r.id AS recipe_id, p.id AS place_id, "
         "       coalesce(r.title, p.name, e.title) AS title, coalesce(e.servings, r.servings) AS servings, "
-        "       r.servings IS NOT NULL AS scalable, e.listed, e.cooked, e.stock_id "
+        "       r.servings IS NOT NULL AS scalable, e.listed, e.cooked, e.stock_id, "
+        "       EXISTS (SELECT 1 FROM closed_days c WHERE (c.osm_id = p.osm_id OR c.place_id = p.id) "
+        "               AND e.day BETWEEN c.first_day AND c.last_day) AS closed "
         "FROM plan_entry e LEFT JOIN recipe r ON r.id = e.recipe_id LEFT JOIN place p ON p.id = e.place_id "
         "WHERE e.household_id = $1 AND e.day >= current_date - $2::int ORDER BY e.day, e.created_at, e.id",
         household.id, PAST_DAYS,

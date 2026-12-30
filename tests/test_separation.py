@@ -15,6 +15,7 @@ from helpers import invite, link, new_household, new_recipe, ok, picture, sign_i
 
 # Every route working inside a household, with a valid body. A new route fails
 # test_every_route_is_covered until it is listed here, and is then attacked below.
+SOON = str(date.today())
 HOUSEHOLD_ROUTES = {
     ("PATCH", "/api/h/{household_id}"): {"name": "Hacked"},
     ("DELETE", "/api/h/{household_id}"): None,
@@ -50,6 +51,8 @@ HOUSEHOLD_ROUTES = {
     ("DELETE", "/api/h/{household_id}/places/{place_id}"): None,
     ("POST", "/api/h/{household_id}/places/{place_id}/copy"): None,
     ("PUT", "/api/h/{household_id}/places/{place_id}/alert"): {"key": "Hacked"},
+    ("POST", "/api/h/{household_id}/places/{place_id}/closed-days"): {"first_day": SOON, "last_day": SOON},
+    ("DELETE", "/api/h/{household_id}/places/{place_id}/closed-days/{closed_id}"): None,
     ("GET", "/api/h/{household_id}/places/{place_id}/business"): None,
     ("PUT", "/api/h/{household_id}/places/{place_id}/business"): {"siret": "1" * 14},
     ("GET", "/api/h/{household_id}/places/{place_id}/shares"): None,
@@ -123,6 +126,8 @@ async def world(app, provider):
     # A place shared with Friend, so that its share is there to attack; its visit is not shared.
     place = (await ok(alice.post(f"/api/h/{a}/places", json={"name": "Secret table", "lat": 45.7, "lon": 4.8})))["id"]
     await ok(alice.put(f"/api/h/{a}/places/{place}/shares/{f}"))
+    await ok(alice.post(f"/api/h/{a}/places/{place}/closed-days", json={"first_day": SOON, "last_day": SOON}))
+    closed = (await ok(alice.get(f"/api/h/{a}/places/{place}")))["closed_days"][0]["id"]
     photo = (await ok(alice.post(f"/api/h/{a}/photos", content=picture())))["id"]
     visit = (await ok(alice.post(f"/api/h/{a}/places/{place}/visits", json={
         "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo, "recipe_id": recipe}]})))["id"]
@@ -150,7 +155,7 @@ async def world(app, provider):
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
-                "place_id": place, "visit_id": visit, "dish_id": dish, "photo_id": photo,
+                "place_id": place, "closed_id": closed, "visit_id": visit, "dish_id": dish, "photo_id": photo,
                 "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
@@ -190,6 +195,8 @@ async def snapshot(owner, w):
                           ("ballot", "household_id")]:
         rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
         out[table] = sorted(str(dict(r)) for r in rows)
+    out["closed_days"] = [dict(r) for r in await owner.fetch(
+        "SELECT c.* FROM closed_days c JOIN place p ON p.id = c.place_id WHERE p.household_id = $1", uuid.UUID(w["a"]))]
     return out
 
 
@@ -293,6 +300,8 @@ async def test_forgotten_where_clause(world):
                 assert a not in {r[column] for r in await conn.fetch(f"SELECT * FROM {table}")}, table
             assert alice_id not in {r["id"] for r in await conn.fetch("SELECT id FROM account")}
             assert await conn.fetch("SELECT * FROM session") == []
+            # The closed days of a place typed by hand are not public.
+            assert uuid.UUID(world["ids"]["closed_id"]) not in {r["id"] for r in await conn.fetch("SELECT id FROM closed_days")}
             assert await conn.execute("UPDATE recipe SET title = 'x' WHERE household_id <> $1", m) == "UPDATE 0"
             assert await conn.execute("DELETE FROM membership WHERE household_id <> $1", m) == "DELETE 0"
             assert await conn.execute("DELETE FROM household WHERE id <> $1", m) == "DELETE 0"

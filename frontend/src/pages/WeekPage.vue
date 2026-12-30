@@ -16,7 +16,11 @@ const at = (day: string, meal: string) => week.value?.entries.filter((e) => e.da
 // Opens on today, not on the days gone by.
 const stop = watch(week, (ready) => {
   if (!ready) return
-  void nextTick(() => { stop(); if (!route.query.from) document.querySelector('.day.past ~ .day.today')?.scrollIntoView() })
+  void nextTick(() => { 
+    stop()
+    scrollTo(0, 0)
+    if (!route.query.from) document.querySelector('.day.past ~ .day.today')?.scrollIntoView()
+  })
 }, { immediate: true })
 const urgent = computed(() => week.value?.stock.filter((s) => isSoon(s) || isLate(s)).length ?? 0)
 const canFinish = (e: Entry) => !e.cooked && e.day <= today() && (e.kind === 'leftover' || e.kind === 'recipe')
@@ -30,7 +34,7 @@ const target = (e: Entry) => (e.recipe_id ? { path: `/recipes/${e.recipe_id}`, q
 
 <template>
   <div class="head">
-    <div><h1>{{ $t('week.title') }}</h1><span class="soft">{{ active?.name }}</span></div>
+    <div><h1>{{ $t('week.title') }}</h1><span class="soft">{{ active?.name }} · <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink></span></div>
     <div class="stepper">
       <RouterLink class="button quiet small" :to="{ query: { from: addDays(first, -7) } }" replace :aria-label="$t('week.previous')">‹</RouterLink>
       <RouterLink class="button quiet small" :to="{ query: {} }" replace>{{ $d(asDate(first), 'short') }}</RouterLink>
@@ -48,7 +52,7 @@ const target = (e: Entry) => (e.recipe_id ? { path: `/recipes/${e.recipe_id}`, q
         <span class="soft">{{ $t(`week.${meal}`) }}</span>
         <div>
           <div v-for="e in at(day, meal)" :key="e.id" class="line">
-            <RouterLink :to="target(e)"><span v-if="e.cooked" role="img" :aria-label="$t('cooked.done')">✓ </span>{{ e.kind === 'leftover' ? $t('week.leftoverOf', { title: e.title }) : e.title }}<span v-if="e.kind === 'recipe' && e.scalable" class="soft"> · {{ $t('week.for', { n: e.servings }) }}</span><span v-if="e.kind === 'place'" class="soft"> · {{ $t('week.out') }}</span></RouterLink>
+            <RouterLink :to="target(e)"><span v-if="e.cooked" role="img" :aria-label="$t('cooked.done')">✓ </span>{{ e.kind === 'leftover' ? $t('week.leftoverOf', { title: e.title }) : e.title }}<span v-if="e.kind === 'recipe' && e.scalable" class="soft"> · {{ $t('week.for', { n: e.servings }) }}</span><span v-if="e.kind === 'place'" class="soft"> · {{ $t('week.out') }}</span><span v-if="e.closed && e.day >= today()" class="flag"> · {{ $t('week.closed') }}</span></RouterLink>
             <RouterLink v-if="canFinish(e) && e.kind === 'recipe' && e.recipe_id" class="button quiet small" :to="{ path: `/recipes/${e.recipe_id}/cooked`, query: { entry: e.id } }">{{ $t('cooked.ask') }}</RouterLink>
             <button v-else-if="canFinish(e)" class="quiet small" @click="finish(e)">{{ $t(e.kind === 'leftover' ? 'cooked.eaten' : 'cooked.ask') }}</button>
             <RouterLink class="more" :to="`/week/${e.id}`" :aria-label="`${$t('recipes.edit')} ${e.title}`">⋯</RouterLink>

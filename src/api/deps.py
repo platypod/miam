@@ -27,6 +27,10 @@ class Account:
     is_admin: bool
     language: str
     local: bool
+    theme: str
+    palette: str
+    text_size: str
+    start_page: str
 
 
 async def current_account(request: Request) -> Account:
@@ -34,7 +38,7 @@ async def current_account(request: Request) -> Account:
     if token:
         async with db.system_tx() as conn:
             row = await conn.fetchrow(
-                "SELECT a.id, a.name, a.email, a.is_admin, a.language, "
+                "SELECT a.id, a.name, a.email, a.is_admin, a.language, a.theme, a.palette, a.text_size, a.start_page, "
                 "       a.password_hash IS NOT NULL AS local "
                 "FROM session s JOIN account a ON a.id = s.account_id "
                 "WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT a.disabled",

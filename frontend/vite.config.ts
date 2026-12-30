@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'Miam',
         short_name: 'Miam',
-        description: 'Quoi manger, à la maison ou dehors.',
+        description: 'Vos repas, à la maison et au restaurant.',
         lang: 'fr',
         theme_color: '#c2410c',
         background_color: '#fff9f3',

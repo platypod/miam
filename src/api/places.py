@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -83,7 +83,7 @@ INSERT = (f"INSERT INTO place (household_id, created_by, {', '.join(COLUMNS)}) V
 SELECT = """
     SELECT p.id, p.name, p.osm_id, p.lat, p.lon, p.address, p.cuisine, p.status, p.favourite, p.rating, p.tags,
            coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours,
-           CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by {more}
+           CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by, """ + hours.CLOSED_PLACE + """ {more}
     FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id LEFT JOIN household h ON h.id = p.household_id
 """ + closures.JOIN + " "
 
@@ -96,7 +96,7 @@ def _values(body: PlaceBody) -> tuple:
 
 def _with_hours(row) -> dict:
     out = dict(row)
-    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"])
+    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=out.pop("closed_days"))
     return out
 
 
@@ -123,7 +123,7 @@ async def create_place(body: PlaceBody, household: CurrentHousehold):
 
 # ------------------------------------------------------------------ finding
 
-FOUND = f"{osm.FIELDS}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
+FOUND = f"{osm.FIELDS}, {hours.CLOSED_OSM}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
 
 
 @router.get("/discover")
@@ -329,8 +329,12 @@ async def get_place(place_id: UUID, household: CurrentHousehold):
         dishes = await conn.fetch(
             "SELECT d.id, d.visit_id, d.name, d.rating, d.price::float8, d.photo_id, d.recipe_id, r.title AS recipe "
             "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.visit_id = ANY($1) ORDER BY d.position", [v["id"] for v in visits])
+        closed = await conn.fetch(
+            "SELECT id, first_day, last_day FROM closed_days WHERE (osm_id = $1 OR place_id = $2) "
+            "AND last_day >= current_date ORDER BY first_day, last_day", row["osm_id"], place_id)
     out = _with_hours(row)
-    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"])
+    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=[(c["first_day"], c["last_day"]) for c in closed])
+    out["closed_days"] = [dict(c) for c in closed]
     # Can be asked for by hand: nothing in the register is linked to this place yet.
     out["can_check"] = bool(settings.business_url) and not known and row["lat"] is not None and not row["shared_by"]
     out["visits"] = [
@@ -377,6 +381,52 @@ async def copy_place(place_id: UUID, household: CurrentHousehold):
     if not new_id:
         raise error(404, "not_found")
     return {"id": new_id}
+
+
+class ClosedDays(BaseModel):
+    first_day: date
+    last_day: date
+
+    @model_validator(mode="after")
+    def soon(self):
+        # A day of margin: it may still be yesterday where the person is.
+        today = date.today()
+        if not self.first_day <= self.last_day <= self.first_day + timedelta(days=366):
+            raise ValueError("the last day comes after the first, within a year")
+        if self.last_day < today - timedelta(days=1) or self.first_day > today + timedelta(days=731):
+            raise ValueError("closed days are to come")
+        return self
+
+
+async def _public_id(conn: asyncpg.Connection, place_id: UUID) -> tuple[str | None, UUID | None]:
+    """Where the closed days of a place we see are kept: on the public place when there is one."""
+    row = await conn.fetchrow("SELECT osm_id FROM place WHERE id = $1", place_id)
+    if not row:
+        raise error(404, "not_found")
+    return (row["osm_id"], None) if row["osm_id"] else (None, place_id)
+
+
+@router.post("/{place_id}/closed-days", status_code=204)
+async def add_closed_days(place_id: UUID, body: ClosedDays, household: CurrentHousehold):
+    """Seen by every household when the place is on OpenStreetMap, without saying who wrote it."""
+    async with household.tx() as conn:
+        osm_id, own_id = await _public_id(conn, place_id)
+        await conn.execute("DELETE FROM closed_days WHERE (osm_id = $1 OR place_id = $2) AND last_day < current_date - 60",
+                           osm_id, own_id)
+        if await conn.fetchval("SELECT count(*) FROM closed_days WHERE osm_id = $1 OR place_id = $2", osm_id, own_id) >= 30:
+            raise error(409, "too_many_closed_days")
+        await conn.execute("INSERT INTO closed_days (osm_id, place_id, first_day, last_day) VALUES ($1, $2, $3, $4) "
+                           "ON CONFLICT DO NOTHING", osm_id, own_id, body.first_day, body.last_day)
+
+
+@router.delete("/{place_id}/closed-days/{closed_id}", status_code=204)
+async def delete_closed_days(place_id: UUID, closed_id: UUID, household: CurrentHousehold):
+    """Anyone who has the place can correct a mistake, whoever made it."""
+    async with household.tx() as conn:
+        osm_id, _ = await _public_id(conn, place_id)
+        if not await conn.fetchval("DELETE FROM closed_days WHERE id = $1 AND (osm_id = $2 OR place_id = $3) RETURNING id",
+                                   closed_id, osm_id, place_id):
+            raise error(404, "not_found")
 
 
 class Seen(BaseModel):
