@@ -67,7 +67,7 @@ const fr = {
   },
   tonight: {
     title: 'Idées de repas', idea: 'Voir des idées de repas', home: 'À la maison', out: 'Au restaurant', where: { any: 'Les deux', home: 'À la maison', out: 'Au restaurant' }, who: 'Convives', limits: 'Temps, distance, budget', time: 'Temps maximum', budget: 'Par personne', locate: 'Chercher aussi à proximité',
-    unfilled: 'Allergies non renseignées : {names}. Miam ne peut pas en tenir compte.', already: 'Déjà au menu : {titles}.', eat: 'Choisir ce repas', compare: 'Comparer', listed: 'Sélectionné', decide: 'Comparer les {n} idées', others: 'Autres idées', restart: 'Revenir aux premières idées',
+    unfilled: 'Allergies non renseignées : {names}. Miam ne peut pas en tenir compte.', already: 'Déjà au menu : {titles}.', eat: 'Choisir', compare: 'Comparer', listed: 'Sélectionné', decide: 'Comparer les {n} idées', others: 'Autres idées', restart: 'Revenir aux premières idées',
     nothing: 'Rien à proposer. Ajoutez des recettes ou des adresses, ou élargissez les limites.', noMore: "Aucune autre idée.", removedTitle: 'Non proposés :', rules: 'Comment Miam choisit', rulesHelp: "Chaque idée gagne ou perd des points. Miam montre les meilleures, avec toujours au moins un repas à la maison et un restaurant quand les deux existent. À égalité, l'ordre change chaque jour.",
     why: {
       in_season: 'de saison : {foods}', out_season: 'hors saison : {foods}', dish_out: 'goûté au restaurant ({place}), jamais cuisiné', waiting: 'à essayer depuis le {date}',
@@ -206,7 +206,7 @@ const en: typeof fr = {
   },
   tonight: {
     title: 'Meal ideas', idea: 'See meal ideas', home: 'At home', out: 'Eating out', where: { any: 'Both', home: 'At home', out: 'Eating out' }, who: 'People eating', limits: 'Time, distance, budget', time: 'Time at most', budget: 'Each', locate: 'Also search nearby',
-    unfilled: 'Allergies not filled in: {names}. Miam cannot take them into account.', already: 'Already planned: {titles}.', eat: 'Choose this meal', compare: 'Compare', listed: 'Selected', decide: 'Compare the {n} ideas', others: 'Other ideas', restart: 'Back to the first ones',
+    unfilled: 'Allergies not filled in: {names}. Miam cannot take them into account.', already: 'Already planned: {titles}.', eat: 'Choose', compare: 'Compare', listed: 'Selected', decide: 'Compare the {n} ideas', others: 'Other ideas', restart: 'Back to the first ones',
     nothing: 'Nothing to suggest. Add recipes or places, or widen the limits.', noMore: 'No other idea.', removedTitle: 'Not suggested:', rules: 'How Miam chooses', rulesHelp: 'Each idea wins or loses points. Miam shows the best ones, always with at least one meal at home and one restaurant when both exist. When level, the order changes every day.',
     why: {
       in_season: 'in season: {foods}', out_season: 'out of season: {foods}', dish_out: 'tasted at {place}, never cooked', waiting: 'to try since {date}',

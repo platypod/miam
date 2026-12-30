@@ -120,7 +120,7 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 ## Words and looks
 
 - Labels are neutral, never chatty: "Idées de repas", not "On mange quoi ?". Buttons say the
-  action ("Choisir ce repas"). French uses "vous".
+  action ("Choisir"). French uses "vous".
 - Colours come from the variables in `style.css` only. A new palette goes there, in `look.ts`, in
   the migration's CHECK and in `auth.py`; `look.test.ts` checks that it can be read.
 
