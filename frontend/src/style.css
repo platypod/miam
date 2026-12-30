@@ -101,3 +101,30 @@ form.add { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
 .list > li.item > button.small { flex: none; padding: 4px 10px; }
 .meal .line { gap: 4px; }
+.with-button { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.chips .gap { width: 8px; }
+.option { margin-top: 12px; }
+.option h2 { margin: 2px 0 6px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.option h2 a { color: var(--ink); }
+.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.reasons li { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: .85rem; }
+.verdicts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: .92rem; overflow-wrap: anywhere; }
+.verdicts li { border-left: 4px solid var(--line); padding-left: 10px; }
+.verdicts li.is-check, .verdicts li.is-ask { border-color: var(--accent); }
+.verdicts li.is-contains { border-color: var(--danger); color: var(--danger); }
+.card > .verdicts:only-child { margin-top: 0; }
+.wheel, .duel { display: grid; justify-items: center; gap: 10px; margin-top: 16px; }
+.wheel svg { width: min(100%, 360px); transition: transform 4s cubic-bezier(.15, .8, .2, 1); }
+.wheel text { font-size: 9px; font-weight: 600; fill: #2b1a12; }
+.pointer { font-size: 1.6rem; line-height: 1; margin-bottom: -14px; z-index: 1; }
+.duel button { width: 100%; min-height: 84px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.winner { margin-top: 16px; text-align: center; }
+fieldset.card { padding: 12px 16px 14px; }
+.ballot-title { float: left; width: 100%; font-weight: 700; margin-bottom: 8px; overflow-wrap: anywhere; }
+.marks { clear: both; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mark { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; padding: 4px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.mark input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; }
+.mark.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.mark.no.on { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.mark:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .wheel svg { transition: none; } }

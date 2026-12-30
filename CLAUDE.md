@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 5 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 6 are built.
 
 | Layer | Choice |
 |---|---|
@@ -72,6 +72,19 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 5 are
   quantity. A null quantity means "there is some".
 - `frontend/src/cooking.ts` proposes what a recipe used up; a person always confirms.
 - Never offer to extend the date of meat, fish or leftovers, nor to freeze thawed food again.
+
+## Allergies, suggestions and votes
+
+- **Never write "safe" or "no allergen".** `diet.py` answers contains, check or not_found, and a
+  line we cannot read is always "check". Verdicts are never cached: an old one is a wrong one.
+- `src/data/contents.csv` says what each food contains and may contain. A test fails when a food
+  of `foods.csv` is missing there. Look at the food's aliases too: "huile" is also peanut oil.
+- Suggestions (`suggest.py`) are points with reasons. A new rule needs its weight in `WEIGHTS`
+  and its texts under `tonight.why` and `tonight.rule`.
+- Profiles are health information: never shared, never in a vote, never in an address or a log.
+- **A vote link opens one vote.** Use `db.vote_tx`, where PostgreSQL shows nothing else. Voters
+  get titles and totals, not who refused. `/vote` must not call any other route: it may be the
+  only page open to people outside an access gate.
 
 ## Photos
 

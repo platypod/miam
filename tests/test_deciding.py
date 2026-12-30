@@ -58,6 +58,7 @@ def test_every_food_is_classified():
     (["Pour la pâte :"], {"allergens": ["milk"]}, "check"),
     # An amount, not a nut; and an opposite.
     (["1 noix de beurre"], {"allergens": ["nuts"]}, "not_found"),
+    (["1 noisette de beurre", "1 cuillère de curry jaune"], {"allergens": ["nuts", "eggs"]}, "not_found"),
     (["6 noix de saint-jacques"], {"allergens": ["nuts"]}, "not_found"),
     (["1 noix de coco"], {"allergens": ["nuts"]}, "not_found"),
     (["50 g de cerneaux de noix"], {"allergens": ["nuts"]}, "contains"),

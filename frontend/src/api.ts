@@ -24,6 +24,22 @@ export interface Visit { id: string; visited_on: string; people: string[]; total
 export interface PlaceDraft extends PlaceFacts { address: string; phone: string; website: string | null; siret: string; source_url: string | null; place_id: string | null }
 export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][] }[] | null; visits: Visit[] }
 export interface ImportItem extends Omit<PlaceDraft, 'place_id'> { status: 'to_try' | 'visited' | null; favourite: boolean; rating: number | null; tags: string[]; notes: string; city?: string; guessed?: boolean; exists: boolean }
+/** `filled` is false when nobody said anything yet: not the same as "no allergy". */
+export interface Person { id: string; name: string; guest: boolean; filled: boolean; allergens: string[]; allergy_foods: string[]; diets: string[]; dislikes: string[]; likes: string[]; cuisines: string[] }
+interface Cause { kind: 'allergen' | 'food' | 'diet'; what: string; because: string[] }
+export interface Verdict { person: string; status: 'contains' | 'check' | 'not_found'; contains: Cause[]; check: Cause[]; unread: string[]; empty: boolean }
+export type Warning = Verdict | { person: string; status: 'ask' }
+export interface Reason { code: string; n?: number; foods?: string[]; people?: string[]; date?: string; metres?: number; cuisines?: string[]; portions?: number | null; frozen?: boolean }
+export interface TonightOption {
+  key: string; kind: 'recipe' | 'leftover' | 'place'; home: boolean; title: string; recipe_id?: string | null; stock_id?: string; place_id?: string | null
+  servings?: number | null; cuisine?: string[]; found?: Omit<Found, 'distance' | 'open' | 'place_id' | 'kind' | 'city'>; reasons: Reason[]; warnings: Warning[]
+}
+export interface Tonight { options: TonightOption[]; more: boolean; removed: Record<string, number> }
+export type Mark = 'yes' | 'ok' | 'no'
+interface Counted { id: string; title: string; yes: number; ok: number; no: number }
+export interface VoteState { title: string; day: string; meal: 'lunch' | 'dinner'; closes_at: string; open: boolean; options: Counted[]; voters: string[]; leading: string[] }
+export interface HouseVote extends VoteState { url: string; options: (Counted & { kind: 'recipe' | 'leftover' | 'place' | 'text'; recipe_id: string | null; place_id: string | null; stock_id: string | null })[] }
+export interface VoteSummary { id: string; title: string; closes_at: string; open: boolean; voters: number }
 export interface AdminAccount { id: string; name: string; email: string | null; is_admin: boolean; disabled: boolean; local: boolean }
 
 /** `code` is a key under `errors` in i18n.ts. */

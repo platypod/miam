@@ -2,7 +2,7 @@ import { createI18n } from 'vue-i18n'
 
 const fr = {
   nav: { week: 'Semaine', shopping: 'Courses', recipes: 'Recettes', places: 'Adresses', household: 'Foyer', settings: 'Réglages' },
-  common: { save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', back: 'Retour', name: 'Nom', email: 'E-mail', password: 'Mot de passe', copy: 'Copier le lien', copied: 'Copié', loading: 'Chargement…', retry: 'Réessayer', saved: 'Enregistré' },
+  common: { save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', back: 'Retour', name: 'Nom', email: 'E-mail', password: 'Mot de passe', copy: 'Copier le lien', copied: 'Copié', loading: 'Chargement…', retry: 'Réessayer', share: 'Partager', saved: 'Enregistré' },
   login: {
     tagline: 'Quoi manger, à la maison ou dehors ?', sso: 'Se connecter avec {name}', submit: 'Se connecter',
     setup: 'Première installation', setupHelp: "Créez le premier compte administrateur. Le code est dans les journaux du serveur.", code: "Code d'installation",
@@ -65,6 +65,31 @@ const fr = {
   cooked: {
     title: "{title} : c'est cuisiné", button: "C'est cuisiné", ask: 'Cuisiné ?', eaten: 'Mangé ?', done: 'Fait', leftovers: 'Portions restantes', fridge: 'Frigo (3 jours)', finished: "Qu'est-ce qui est fini ?", help: 'Miam propose, corrigez si besoin.', left: 'il en reste {amount} environ',
   },
+  tonight: {
+    title: 'On mange quoi ?', idea: 'Pas d’idée ? Miam propose', home: 'À la maison', out: 'Dehors', where: { any: 'Les deux', home: 'Maison', out: 'Dehors' }, who: 'Qui mange ?', limits: 'Temps, distance, budget', time: 'Temps maximum', budget: 'Par personne', locate: 'Chercher aussi autour de moi',
+    unfilled: 'Allergies non renseignées : {names}. Miam ne peut pas en tenir compte.', already: 'Déjà au menu : {titles}.', eat: 'On mange ça', compare: 'Comparer', listed: 'À comparer', decide: 'Départager les {n}', others: 'Autres idées', restart: 'Revenir au début',
+    nothing: 'Rien à proposer. Ajoutez des recettes ou des adresses, ou élargissez les limites.', noMore: "Plus d'autre idée.", removedTitle: 'Écartés :', rules: 'Comment Miam choisit', rulesHelp: "Chaque idée gagne ou perd des points. Miam montre les meilleures, avec toujours la maison et le dehors quand les deux existent. À égalité, l'ordre change chaque jour.",
+    why: {
+      leftover: 'restes à finir', expires: 'à manger vite', uses_soon: 'utilise ce qui presse : {foods}', all_home: 'tout est à la maison', missing: '{n} ingrédient à acheter ({foods}) | {n} ingrédients à acheter ({foods}…)', minutes: '{n}', minutes_unknown: 'durée inconnue', likes: '{people} aime : {foods}', dislikes: "{people} n'aime pas : {foods}",
+      recent: 'mangé le {date}', long_ago: 'pas mangé depuis le {date}', planned: 'déjà prévu le {date}', open: 'ouvert', hours_unknown: 'horaires inconnus', near: 'à {distance}', cuisine: 'cuisine aimée : {cuisines}', diet_unknown: 'plats végétariens non confirmés', favourite: 'favorite', rating: 'noté {n}/5', to_try: 'à essayer', price: 'environ {n} par personne', price_unknown: 'prix inconnu', new_place: 'nouvelle adresse',
+    },
+    removed: { allergy: '{n} pour une allergie ou un régime', not_a_meal: '{n} dessert ou goûter (étiquette « plat » pour le proposer) | {n} desserts ou goûters (étiquette « plat » pour les proposer)', time: '{n} trop long | {n} trop longs', far: '{n} trop loin', closed: '{n} fermé | {n} fermés', budget: '{n} trop cher | {n} trop chers' },
+    rule: { leftover: 'Restes', expires: 'À finir demain au plus tard', uses_soon: 'Par aliment à manger vite', all_home: 'Tout est à la maison', missing: 'Par ingrédient à acheter', likes: 'Par aliment aimé', dislikes: "Par personne qui n'aime pas", recent: 'Mangé ces derniers jours', long_ago: 'Pas mangé depuis six semaines', planned: 'Déjà prévu cette semaine', check: 'Allergie à vérifier', favourite: 'Adresse favorite', rating: 'Note au-dessus de 3 (en dessous : retiré)', to_try: 'Adresse à essayer', cuisine: 'Cuisine aimée', near: 'Tout près', new_place: 'Adresse que vous ne connaissez pas' },
+  },
+  verdict: { contains: 'contient {what}.', check: 'à vérifier : {what}.', not_found: 'rien trouvé dans les ingrédients écrits.', empty: 'à vérifier, aucun ingrédient connu.', unread: 'Non compris : {lines}.', ask: 'Allergies de {name} : demandez sur place.', offline: 'Allergies non vérifiées : pas de connexion.' },
+  allergens: { gluten: 'Gluten', milk: 'Lait', eggs: 'Œufs', nuts: 'Fruits à coque', peanuts: 'Arachide', soy: 'Soja', fish: 'Poisson', crustaceans: 'Crustacés', molluscs: 'Mollusques', sesame: 'Sésame', mustard: 'Moutarde', celery: 'Céleri', sulphites: 'Sulfites', lupin: 'Lupin' },
+  diets: { vegetarian: 'Végétarien', vegan: 'Végan', pescatarian: 'Pas de viande, mais du poisson', no_pork: 'Sans porc', no_alcohol: 'Sans alcool' },
+  people: {
+    title: 'Goûts et allergies', private: 'Visible par votre foyer seulement. Jamais partagé, ni montré dans un vote.', unfilled: 'Pas encore rempli', guest: 'invité', addGuest: 'Ajouter un invité', noAllergy: 'Aucune allergie indiquée', allergicTo: 'Allergies : {list}', dislikesList: "N'aime pas : {list}",
+    allergies: 'Allergies', otherAllergy: 'Allergie à un autre aliment', warning: "Miam lit les ingrédients écrits dans vos recettes. Il ne remplace pas la lecture des étiquettes, et ne sait rien des traces.", diets: 'Régimes', tastes: 'Goûts', dislikes: "N'aime pas", likes: 'Aime', cuisines: 'Cuisines préférées au restaurant',
+    unknownFood: 'Choisissez un aliment de la liste.', clear: 'Vider', confirmGuest: 'Supprimer {name} ?', confirmClear: 'Vider le profil de {name}, allergies comprises ?',
+  },
+  decide: { title: 'Départager', help: 'Réunissez de 2 à 10 idées, puis votez, tournez la roue ou jouez en duel.', hint: 'Recette, adresse ou autre idée', vote: 'Voter', wheel: 'La roue', duel: 'Duel', spin: 'Tourner', again: 'Tourner encore', left: 'Encore {n} duel | Encore {n} duels', or: 'ou', decided: "C'est décidé" },
+  vote: {
+    title: 'Votes', defaultTitle: 'On mange quoi ?', question: 'Question', duration: 'Ouvert pendant', hours: '{n} heure | {n} heures', days: '{n} jour | {n} jours', who: 'Toute personne qui a le lien peut répondre, sans compte. Elle ne voit que ce vote.', create: 'Créer le vote', sendLink: 'Envoyez ce lien. Pas besoin de compte pour répondre.', mine: 'Voter', close: 'Terminer le vote', confirmDelete: 'Supprimer ce vote ?', breakTie: 'Départager',
+    yes: 'Oui !', ok: 'Ça me va', no: 'Non', help: '« Non » écarte une idée pour tout le monde.', yourName: 'Votre prénom', send: 'Voter', change: 'Changer ma réponse', until: "ouvert jusqu'au {date}", closed: 'terminé', leads: 'en tête', wins: 'gagne', tied: 'à égalité', countYes: '{n} oui', countOk: '{n} ça me va', countNo: '{n} refus | {n} refus',
+    voters: '{n} réponse : {names} | {n} réponses : {names}', nobody: "Personne n'a encore répondu.", count: '{n} réponse | {n} réponses', allRefused: 'Tout a été refusé. Proposez autre chose !',
+  },
   sync: { offline: 'Hors ligne.', waiting: '{n} changement sera envoyé dès le retour du réseau. | {n} changements seront envoyés dès le retour du réseau.', refused: "Un changement n'a pas pu être enregistré : la recette ou l'adresse n'existe sans doute plus.", loseChanges: "Des changements faits hors ligne n'ont pas encore été envoyés. Se déconnecter les efface. Continuer ?" },
   household: {
     members: 'Membres', owner: 'Responsable', member: 'Membre', you: 'vous', makeOwner: 'Nommer responsable', makeMember: 'Rendre membre', remove: 'Retirer', leave: 'Quitter ce foyer',
@@ -87,6 +112,7 @@ const fr = {
     position_refused: "Autorisez la position dans les réglages du navigateur, ou cherchez une adresse.", position_unknown: "Position introuvable. Cherchez plutôt une adresse.", address_not_found: 'Adresse introuvable.', place_exists: 'Cette adresse est déjà enregistrée.', link_no_place: "Ce lien ne dit pas de quel lieu il s'agit. Cherchez-le par son nom.",
     photo_too_large: 'Photo trop lourde (15 Mo au maximum).', not_a_photo: "Ce fichier n'est pas une photo lisible (JPEG, PNG ou WebP).", file_too_large: 'Fichier trop lourd (30 Mo au maximum).', import_file_unreadable: 'Ce fichier est illisible, trop gros, ou contient plus de 5 000 lieux.', import_file_empty: 'Aucun lieu trouvé dans ces fichiers.',
 import_unreachable: "Impossible d'ouvrir cette page. Vérifiez le lien, ou saisissez la recette.", import_no_recipe: "Aucune recette trouvée sur cette page. Vous pouvez la saisir.", too_many_imports: "Trop d'imports. Réessayez dans une heure.",
+    vote_over: "Ce vote n'existe plus.", vote_closed: 'Ce vote est terminé.', vote_full: 'Ce vote a déjà trop de réponses.', too_many_votes: 'Trop de votes en cours. Terminez-en un.',
     gate: 'Votre accès a expiré. Rechargez la page.', offline: 'Pas de connexion au serveur.', unknown: "Une erreur s'est produite.", invalid: 'Vérifiez les champs du formulaire.', signed_out: 'Votre session est terminée.', admin_only: 'Réservé aux administrateurs.', owner_only: 'Réservé aux responsables du foyer.',
     not_found: 'Introuvable.', wrong_credentials: 'E-mail ou mot de passe incorrect.', wrong_password: 'Mot de passe actuel incorrect.', wrong_setup_code: "Code d'installation incorrect.", too_many_attempts: "Trop d'essais. Réessayez dans 15 minutes.",
     account_disabled: 'Ce compte est désactivé.', email_taken: 'Un compte existe déjà avec cet e-mail.', last_owner: 'Nommez un autre responsable avant, ou supprimez le foyer.', invitation_invalid: "Cette invitation a expiré ou a déjà servi.",
@@ -96,7 +122,7 @@ import_unreachable: "Impossible d'ouvrir cette page. Vérifiez le lien, ou saisi
 
 const en: typeof fr = {
   nav: { week: 'Week', shopping: 'Shopping', recipes: 'Recipes', places: 'Places', household: 'Household', settings: 'Settings' },
-  common: { save: 'Save', cancel: 'Cancel', delete: 'Delete', back: 'Back', name: 'Name', email: 'Email', password: 'Password', copy: 'Copy link', copied: 'Copied', loading: 'Loading…', retry: 'Try again', saved: 'Saved' },
+  common: { save: 'Save', cancel: 'Cancel', delete: 'Delete', back: 'Back', name: 'Name', email: 'Email', password: 'Password', copy: 'Copy link', copied: 'Copied', loading: 'Loading…', retry: 'Try again', share: 'Share', saved: 'Saved' },
   login: {
     tagline: 'What to eat, at home or out?', sso: 'Sign in with {name}', submit: 'Sign in',
     setup: 'First installation', setupHelp: 'Create the first administrator account. The code is in the server logs.', code: 'Setup code',
@@ -159,6 +185,31 @@ const en: typeof fr = {
   cooked: {
     title: '{title}: cooked', button: 'Cooked it', ask: 'Cooked?', eaten: 'Eaten?', done: 'Done', leftovers: 'Portions left', fridge: 'Fridge (3 days)', finished: 'What is finished?', help: 'Miam suggests, correct it if needed.', left: 'about {amount} left',
   },
+  tonight: {
+    title: 'What shall we eat?', idea: 'No idea? Miam suggests', home: 'At home', out: 'Out', where: { any: 'Both', home: 'Home', out: 'Out' }, who: 'Who is eating?', limits: 'Time, distance, budget', time: 'Time at most', budget: 'Each', locate: 'Also look around me',
+    unfilled: 'Allergies not filled in: {names}. Miam cannot take them into account.', already: 'Already planned: {titles}.', eat: 'Let’s eat this', compare: 'Compare', listed: 'To compare', decide: 'Decide between {n}', others: 'Other ideas', restart: 'Back to the first ones',
+    nothing: 'Nothing to suggest. Add recipes or places, or widen the limits.', noMore: 'No other idea.', removedTitle: 'Left out:', rules: 'How Miam chooses', rulesHelp: 'Each idea wins or loses points. Miam shows the best ones, always from home and outside when both exist. When level, the order changes every day.',
+    why: {
+      leftover: 'leftovers to finish', expires: 'eat soon', uses_soon: 'uses what cannot wait: {foods}', all_home: 'everything is at home', missing: '{n} ingredient to buy ({foods}) | {n} ingredients to buy ({foods}…)', minutes: '{n}', minutes_unknown: 'time unknown', likes: '{people} likes: {foods}', dislikes: '{people} dislikes: {foods}',
+      recent: 'eaten on {date}', long_ago: 'not eaten since {date}', planned: 'already planned on {date}', open: 'open', hours_unknown: 'hours unknown', near: '{distance} away', cuisine: 'favourite cuisine: {cuisines}', diet_unknown: 'vegetarian dishes not confirmed', favourite: 'favourite', rating: 'rated {n}/5', to_try: 'to try', price: 'about {n} each', price_unknown: 'price unknown', new_place: 'new place',
+    },
+    removed: { allergy: '{n} for an allergy or a diet', not_a_meal: '{n} dessert or snack (tag it “main” to include it) | {n} desserts or snacks (tag them “main” to include them)', time: '{n} too long', far: '{n} too far', closed: '{n} closed', budget: '{n} too expensive' },
+    rule: { leftover: 'Leftovers', expires: 'To finish by tomorrow', uses_soon: 'Per food to eat soon', all_home: 'Everything is at home', missing: 'Per ingredient to buy', likes: 'Per food someone likes', dislikes: 'Per person who dislikes it', recent: 'Eaten in the last few days', long_ago: 'Not eaten for six weeks', planned: 'Already planned this week', check: 'Allergy to check', favourite: 'Favourite place', rating: 'Rating above 3 (below: taken away)', to_try: 'Place to try', cuisine: 'Favourite cuisine', near: 'Very close', new_place: 'Place you do not know' },
+  },
+  verdict: { contains: 'contains {what}.', check: 'to check: {what}.', not_found: 'nothing found in the written ingredients.', empty: 'to check, no known ingredient.', unread: 'Not understood: {lines}.', ask: 'Allergies of {name}: ask on site.', offline: 'Allergies not checked: no connection.' },
+  allergens: { gluten: 'Gluten', milk: 'Milk', eggs: 'Eggs', nuts: 'Tree nuts', peanuts: 'Peanuts', soy: 'Soy', fish: 'Fish', crustaceans: 'Crustaceans', molluscs: 'Molluscs', sesame: 'Sesame', mustard: 'Mustard', celery: 'Celery', sulphites: 'Sulphites', lupin: 'Lupin' },
+  diets: { vegetarian: 'Vegetarian', vegan: 'Vegan', pescatarian: 'Fish but no meat', no_pork: 'No pork', no_alcohol: 'No alcohol' },
+  people: {
+    title: 'Tastes and allergies', private: 'Seen by your household only. Never shared, nor shown in a vote.', unfilled: 'Not filled in yet', guest: 'guest', addGuest: 'Add a guest', noAllergy: 'No allergy given', allergicTo: 'Allergies: {list}', dislikesList: 'Dislikes: {list}',
+    allergies: 'Allergies', otherAllergy: 'Allergy to another food', warning: 'Miam reads the ingredients written in your recipes. It does not replace reading labels, and knows nothing about traces.', diets: 'Diets', tastes: 'Tastes', dislikes: 'Dislikes', likes: 'Likes', cuisines: 'Favourite cuisines when eating out',
+    unknownFood: 'Choose a food from the list.', clear: 'Clear', confirmGuest: 'Delete {name}?', confirmClear: 'Clear the profile of {name}, allergies included?',
+  },
+  decide: { title: 'Decide', help: 'Gather 2 to 10 ideas, then vote, spin the wheel or play them off.', hint: 'Recipe, place or another idea', vote: 'Vote', wheel: 'Wheel', duel: 'Duel', spin: 'Spin', again: 'Spin again', left: '{n} duel left | {n} duels left', or: 'or', decided: 'It is decided' },
+  vote: {
+    title: 'Votes', defaultTitle: 'What shall we eat?', question: 'Question', duration: 'Open for', hours: '{n} hour | {n} hours', days: '{n} day | {n} days', who: 'Anyone with the link can answer, without an account. They see this vote only.', create: 'Create the vote', sendLink: 'Send this link. No account needed to answer.', mine: 'Vote', close: 'Close the vote', confirmDelete: 'Delete this vote?', breakTie: 'Break the tie',
+    yes: 'Yes!', ok: 'Fine by me', no: 'No', help: '“No” rules an idea out for everyone.', yourName: 'Your first name', send: 'Vote', change: 'Change my answer', until: 'open until {date}', closed: 'closed', leads: 'ahead', wins: 'wins', tied: 'tied', countYes: '{n} yes', countOk: '{n} fine', countNo: '{n} refusal | {n} refusals',
+    voters: '{n} answer: {names} | {n} answers: {names}', nobody: 'Nobody has answered yet.', count: '{n} answer | {n} answers', allRefused: 'Everything was refused. Suggest something else!',
+  },
   sync: { offline: 'Offline.', waiting: '{n} change will be sent when the network is back. | {n} changes will be sent when the network is back.', refused: 'One change could not be saved: the recipe or place is probably gone.', loseChanges: 'Changes made offline have not been sent yet. Signing out erases them. Continue?' },
   household: {
     members: 'Members', owner: 'Owner', member: 'Member', you: 'you', makeOwner: 'Make owner', makeMember: 'Make member', remove: 'Remove', leave: 'Leave this household',
@@ -181,6 +232,7 @@ const en: typeof fr = {
     position_refused: 'Allow location in the browser settings, or search for an address.', position_unknown: 'Cannot find your position. Search for an address instead.', address_not_found: 'Address not found.', place_exists: 'This place is already saved.', link_no_place: 'This link does not say which place it is. Search for it by name.',
     photo_too_large: 'Photo too large (15 MB at most).', not_a_photo: 'This file is not a readable photo (JPEG, PNG or WebP).', file_too_large: 'File too large (30 MB at most).', import_file_unreadable: 'This file is unreadable, too large, or holds more than 5,000 places.', import_file_empty: 'No place found in these files.',
 import_unreachable: 'Cannot open this page. Check the link, or type the recipe.', import_no_recipe: 'No recipe found on this page. You can type it.', too_many_imports: 'Too many imports. Try again in an hour.',
+    vote_over: 'This vote no longer exists.', vote_closed: 'This vote is over.', vote_full: 'This vote has too many answers already.', too_many_votes: 'Too many votes are open. Close one first.',
     gate: 'Your access has expired. Reload the page.', offline: 'Cannot reach the server.', unknown: 'Something went wrong.', invalid: 'Check the form fields.', signed_out: 'Your session has ended.', admin_only: 'Administrators only.', owner_only: 'Household owners only.',
     not_found: 'Not found.', wrong_credentials: 'Wrong email or password.', wrong_password: 'Wrong current password.', wrong_setup_code: 'Wrong setup code.', too_many_attempts: 'Too many attempts. Try again in 15 minutes.',
     account_disabled: 'This account is disabled.', email_taken: 'An account already uses this email.', last_owner: 'Name another owner first, or delete the household.', invitation_invalid: 'This invitation has expired or was already used.',
@@ -189,7 +241,7 @@ import_unreachable: 'Cannot open this page. Check the link, or type the recipe.'
 }
 
 export type Language = 'fr' | 'en'
-const dates = { long: { day: 'numeric', month: 'long', year: 'numeric' }, weekday: { weekday: 'long', day: 'numeric' }, short: { day: 'numeric', month: 'short' } } as const
+const dates = { long: { day: 'numeric', month: 'long', year: 'numeric' }, weekday: { weekday: 'long', day: 'numeric' }, short: { day: 'numeric', month: 'short' }, moment: { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } } as const
 const numbers = { money: { style: 'currency', currency: 'EUR' } } as const
 export const i18n = createI18n({ legacy: false, locale: navigator.language.startsWith('fr') ? 'fr' : 'en', fallbackLocale: 'en', messages: { fr, en },
   datetimeFormats: { fr: dates, en: dates }, numberFormats: { fr: numbers, en: numbers },

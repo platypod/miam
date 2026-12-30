@@ -47,8 +47,8 @@ _SAID = {
 _SAID_RE = {code: re.compile(rf"(?<![a-z])(?:{words})(?![a-z])") for code, words in _SAID.items()}
 # "sans gluten" says the opposite. Not trusted, but no reason to say "contains".
 _WITHOUT = re.compile(r"(?<![a-z])(?:sans|non|free of|without)\s+[a-z']+(?:\s+(?:ni|et|ou|or)\s+[a-z']+)*|[a-z]+-free")
-# "une noix de beurre" is an amount.
-_KNOB = re.compile(r"(?<![a-z])noix (?:de |d')(?!coco|cajou|pecan|macadamia|muscade|gre)")
+# "une noix de beurre" is an amount, "curry jaune" a colour.
+_KNOB = re.compile(r"(?<![a-z])(?:noix|noisettes?) (?:de |d')(?!coco|cajou|pecan|macadamia|muscade|gre)|(?<![a-z])(?:jaune|bleu)s?(?! d)(?![a-z])")
 
 
 @cache

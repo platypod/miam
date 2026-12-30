@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api, type Address, type Found } from '../api'
 import { COMMON, cuisineName } from '../cuisines'
+import { keepPlace } from '../deciding'
 import MapView from '../MapView.vue'
 import { locate, position, setPosition, showDistance } from '../position'
 import { here } from '../session'
@@ -37,8 +38,7 @@ watch(filters, load)
 if (position.at) load()
 
 const add = (p: Found) => run(async () => {
-  const { address } = await api<{ address: string }>('GET', here(`/places/address?lat=${p.lat}&lon=${p.lon}`))
-  p.place_id = (await api<{ id: string }>('POST', here('/places'), { name: p.name, osm_id: p.osm_id, lat: p.lat, lon: p.lon, address, cuisine: p.cuisine, phone: p.phone, website: p.website || null, opening_hours: p.opening_hours, siret: p.siret })).id
+  p.place_id = await keepPlace(p)
 })
 const pins = computed(() => (found.value ?? []).map((p) => ({ id: p.osm_id, name: p.name, lat: p.lat, lon: p.lon, strong: !!p.place_id })))
 function select(id: string) {

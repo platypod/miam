@@ -6,6 +6,7 @@ import router from './router'
 import './style.css'
 import { start } from './week'
 
-registerSW({ immediate: true })
+// A voter without an account installs nothing.
+if (location.pathname !== '/vote') registerSW({ immediate: true })
 createApp(App).use(i18n).use(router).mount('#app')
 start()

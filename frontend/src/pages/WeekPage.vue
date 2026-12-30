@@ -40,6 +40,7 @@ const target = (e: Entry) => (e.recipe_id ? { path: `/recipes/${e.recipe_id}`, q
   <SyncState />
   <p v-if="!week" class="soft">{{ $t(live.online ? 'common.loading' : 'errors.offline') }}</p>
   <template v-else>
+    <RouterLink class="button" style="width: 100%; margin-bottom: 12px" to="/tonight">{{ $t('tonight.title') }}</RouterLink>
     <RouterLink v-if="urgent" class="button quiet" style="width: 100%; margin-bottom: 12px" to="/stock">{{ $t('stock.urgent', { n: urgent }, urgent) }}</RouterLink>
     <section v-for="day in days" :key="day" class="card day" :class="{ today: day === today(), past: day < today() }">
       <h2>{{ $d(asDate(day), 'weekday') }}<span v-if="day === today()" class="soft"> · {{ $t('week.today') }}</span></h2>

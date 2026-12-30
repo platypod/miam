@@ -4,7 +4,7 @@ What to eat, at home or outside, for several households. Self-hosted, phone firs
 in French and English.
 
 **Status: early development.** Households, sharing, recipes, places to eat, the week's plan,
-the shopping list and the stock work. Suggestions come next. The full plan is in
+the shopping list, the stock, suggestions and votes work. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -97,6 +97,34 @@ A stock that asks for little, and never claims to be exact:
 packet wins: type it in. They follow [foodsafety.gov](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts)
 for raw meat and fish and [sante.fr](https://www.sante.fr/petit-guide-de-la-conservation-des-aliments-et-regles-dhygiene)
 for leftovers; the others are our own.
+
+## What shall we eat?
+
+- **Suggestions** mix home and outside, each with its reasons. The rules are fixed and shown
+  on the page: no AI, no outside service.
+- **Tastes and allergies** for each member and guest, private to the household.
+- **Votes** through a link, without an account. One "no" rules an idea out. Or spin the wheel,
+  or play the ideas off two by two.
+
+**Miam never says that a dish is safe.** It says "contains", "to check", or "nothing found in
+the written ingredients". It reads recipes, not labels, and knows nothing about traces.
+
+If an access gate (Authelia, oauth2-proxy...) stands in front of Miam, voters without an
+account need these paths left open: `/vote`, `/api/vote/open`, `/api/vote/cast`, `/assets/`
+and `/icon.svg`. They give the app's public code and, with a valid link, one vote.
+
+## Outside services
+
+None needs an account, a key or a subscription, and Miam works without them:
+
+| Service | For | Without it |
+|---|---|---|
+| public.opendatasoft.com | the weekly list of places in France, from OpenStreetMap | the last list stays; add places by hand |
+| data.geopf.fr | addresses in France | type addresses, or tap the map |
+| tile.openstreetmap.org | the map's images | the map has no background |
+
+Each address is a setting (`PLACES_URL`, `GEOCODER_URL`, `TILE_URL`), and an empty one of the
+first two turns it off. Importing a recipe or a link reads that page only.
 
 ## Backups
 

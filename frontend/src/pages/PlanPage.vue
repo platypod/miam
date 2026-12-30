@@ -115,6 +115,7 @@ const leave = () => router.replace({ path: '/week', query: { from: form.day } })
       <li v-for="c in found" :key="c.stock ?? c.id" class="link"><button class="line" @click="add(c)"><span>{{ c.title }}</span><span v-if="c.servings && kind === 'recipe'" class="soft">{{ $t('week.for', { n: c.servings }) }}</span><span v-if="c.stock" class="soft">{{ [$t('stock.title'), c.portions ? $t('week.for', { n: c.portions }) : ''].filter(Boolean).join(' · ') }}</span></button></li>
     </ul>
     <p v-else-if="kind !== 'text'" class="soft">{{ $t(kind === 'place' ? 'places.noMatch' : 'recipes.noMatch') }}</p>
+    <p><RouterLink :to="{ path: '/tonight', query: { day: form.day, meal: form.meal } }">{{ $t('tonight.idea') }} ›</RouterLink></p>
     <p class="soft">{{ $d(asDate(form.day), 'long') }} · {{ $t(`week.${form.meal}`) }}</p>
   </template>
 </template>

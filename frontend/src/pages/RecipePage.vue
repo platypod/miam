@@ -2,8 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, ApiError, type Food, type Ingredient, type Linked, type Recipe } from '../api'
+import { api, ApiError, type Food, type Ingredient, type Linked, type Recipe, type Verdict } from '../api'
 import IngredientFix from '../IngredientFix.vue'
+import VerdictList from '../VerdictList.vue'
 import { duration, formatNumber, loadFoods, scaled } from '../recipe'
 import { active, here } from '../session'
 import { cached } from '../store'
@@ -20,6 +21,12 @@ const shares = ref<string[]>([])
 const sharing = ref(false)
 const foods = ref(new Map<string, Food>())
 const fixing = ref('')
+// Asked each time, never from a copy: an old answer about an allergy is a wrong one.
+const verdicts = ref<Verdict[]>([])
+const unchecked = ref(false)
+async function verify() {
+  try { verdicts.value = await api<Verdict[]>('GET', here(`${path}/people`), undefined, 15_000); unchecked.value = false } catch { verdicts.value = []; unchecked.value = true }
+}
 
 // Without a number of servings, the same buttons multiply the recipe: ×½, ×1, ×1½…
 const wanted = ref(1)
@@ -30,7 +37,7 @@ const shown = computed(() => recipe.value?.ingredients.map((line) => ({ line, ..
 const canFix = (line: Ingredient) => !recipe.value?.shared_by && line.status !== 'heading'
 async function fixed() {
   fixing.value = ''
-  await run(async () => { recipe.value = await api<Recipe>('GET', here(path)) })
+  await run(async () => { recipe.value = await api<Recipe>('GET', here(path)); await verify() })
 }
 
 async function load() {
@@ -53,7 +60,8 @@ onMounted(() => run(async () => {
     const planned = Number(route.query.for)
     wanted.value = recipe.value?.servings ? (planned >= 1 ? planned : recipe.value.servings) : 1
   })
-  if (!recipe.value?.shared_by) foods.value = await loadFoods()
+  void verify()
+  foods.value = await loadFoods()
 }))
 
 const toggle = async (id: string) => {
@@ -89,6 +97,8 @@ const drop = () => run(async () => {
 
     <RouterLink class="button quiet" style="margin: 8px 0 8px 8px" :to="{ path: '/week/add', query: { recipe: recipe.id, for: recipe.servings ? wanted : undefined } }">{{ $t('week.add') }}</RouterLink>
     <RouterLink class="button quiet" style="margin: 8px 0 8px 8px" :to="{ path: `${path}/cooked`, query: recipe.servings ? { for: wanted } : { x: factor } }">{{ $t('cooked.button') }}</RouterLink>
+
+    <section v-if="verdicts.length || unchecked" class="card" style="margin-top: 12px"><p v-if="unchecked" class="soft" style="margin: 0">{{ $t('verdict.offline') }}</p><VerdictList v-else :list="verdicts" :foods="foods" /></section>
 
     <template v-if="recipe.ingredients.length">
       <div class="head" style="margin: 20px 0 8px">

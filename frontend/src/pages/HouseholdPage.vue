@@ -56,6 +56,7 @@ const rename = () => {
     </select>
   </label>
   <p><RouterLink to="/settings">{{ $t('nav.settings') }} ›</RouterLink></p>
+  <p><RouterLink to="/people">{{ $t('people.title') }} ›</RouterLink></p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <h2>{{ $t('household.members') }}</h2>

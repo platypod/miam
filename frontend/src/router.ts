@@ -8,10 +8,15 @@ const router = createRouter({
     { path: '/login', component: () => import('./pages/LoginPage.vue'), meta: { open: true } },
     { path: '/join', component: () => import('./pages/JoinPage.vue'), meta: { open: true } },
     { path: '/welcome', component: () => import('./pages/WelcomePage.vue'), meta: { alone: true } },
+    { path: '/vote', component: () => import('./pages/VotePage.vue'), meta: { open: true, guest: true } },
     { path: '/share', component: () => import('./pages/SharePage.vue') },
     { path: '/week', component: () => import('./pages/WeekPage.vue') },
     { path: '/week/add', component: () => import('./pages/PlanPage.vue') },
     { path: '/week/:id', component: () => import('./pages/PlanPage.vue') },
+    { path: '/tonight', component: () => import('./pages/TonightPage.vue') },
+    { path: '/decide', component: () => import('./pages/DecidePage.vue') },
+    { path: '/votes/:id', component: () => import('./pages/VoteResultPage.vue') },
+    { path: '/people', component: () => import('./pages/PeoplePage.vue') },
     { path: '/shopping', component: () => import('./pages/ShoppingPage.vue') },
     { path: '/stock', component: () => import('./pages/StockPage.vue') },
     { path: '/shopping/plan', component: () => import('./pages/ShoppingPlanPage.vue') },
@@ -35,8 +40,10 @@ const router = createRouter({
   ],
 })
 
+// guest: asks nothing about the account, whose routes may be behind an access gate.
 // open: works signed out. alone: works without a household.
 router.beforeEach(async (to) => {
+  if (to.meta.guest) return true
   if (!session.ready) {
     try { await refresh() } catch { /* App.vue offers to try again */ return true }
   }
