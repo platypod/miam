@@ -48,20 +48,31 @@ def collect(meals: Iterable[tuple[object, float, Iterable[Mapping]]]) -> list[Ne
     return list(needs.values())
 
 
+def _sums(parts: Iterable[tuple[float | None, str | None]]) -> dict[str | None, float]:
+    sums: dict[str | None, float] = {}
+    for quantity, unit in parts:
+        if quantity is not None:
+            base, scale = _BASE.get(unit, (unit, 1))
+            sums[base] = sums.get(base, 0) + quantity * scale
+    return sums
+
+
+def enough(stock: list[tuple[float | None, str | None]], needed: Iterable[tuple[float | None, str | None]]) -> bool:
+    """Is there enough at home? Something uncounted is: people know better than we do."""
+    if not stock or any(quantity is None for quantity, _ in stock):
+        return bool(stock)
+    here = _sums(stock)
+    return all(here.get(unit, 0) >= quantity * 0.99 for unit, quantity in _sums(needed).items())
+
+
 def total(parts: Iterable[tuple[float | None, str | None]]) -> list[dict]:
     """Add up what can be: weights together, volumes together, the rest unit by unit.
 
     Nothing is converted between kinds. "200 g" and "2 pots" stay side by side: a guess
     here would make people buy the wrong amount.
     """
-    sums: dict[str | None, float] = {}
-    for quantity, unit in parts:
-        if quantity is None:
-            continue
-        base, scale = _BASE.get(unit, (unit, 1))
-        sums[base] = sums.get(base, 0) + quantity * scale
     out = []
-    for unit, quantity in sums.items():
+    for unit, quantity in _sums(parts).items():
         if unit == TIMES and abs(quantity - 1) < 0.01:
             continue
         if unit == "g" and quantity >= 1000:

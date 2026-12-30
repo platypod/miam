@@ -69,6 +69,23 @@ def foods() -> dict[str, Food]:
 
 
 @cache
+def _keeping() -> dict[str, tuple[str, int | None]]:
+    with (DATA / "keeping.csv").open(encoding="utf-8") as file:
+        return {
+            r["food"] if r["food"].startswith("aisle:") else slug(r["food"]): (r["place"], int(r["days"]) if r["days"] else None)
+            for r in csv.DictReader(file, delimiter=";")
+        }
+
+
+def keeping(food: str | None) -> tuple[str, int | None]:
+    """Where a food goes once bought, and for how many days. A cautious guess, unopened;
+    None when it keeps so long that asking would only annoy."""
+    if food not in foods():
+        return "pantry", None
+    return _keeping().get(food) or _keeping()[f"aisle:{foods()[food].aisle}"]
+
+
+@cache
 def _names() -> dict[tuple[str, ...], str]:
     """Every known name, as words, to its food."""
     names: dict[tuple[str, ...], str] = {}

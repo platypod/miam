@@ -1,0 +1,183 @@
+food;place;days
+aisle:produce;fridge;7
+aisle:dairy;fridge;10
+aisle:meat;fridge;2
+aisle:fish;fridge;1
+aisle:bakery;pantry;4
+aisle:frozen;freezer;180
+aisle:grocery;pantry;
+aisle:canned;pantry;
+aisle:condiments;pantry;
+aisle:spices;pantry;
+aisle:baking;pantry;
+aisle:drinks;pantry;
+aisle:alcohol;pantry;
+aisle:other;pantry;
+ail;pantry;30
+oignon;pantry;30
+oignon rouge;pantry;30
+échalote;pantry;30
+pomme de terre;pantry;30
+patate douce;pantry;30
+topinambour;pantry;30
+châtaigne;pantry;30
+potiron;pantry;60
+potimarron;pantry;60
+courge butternut;pantry;60
+tomate;pantry;5
+tomate cerise;pantry;5
+avocat;pantry;5
+banane;pantry;5
+abricot;pantry;5
+pêche;pantry;5
+prune;pantry;5
+mangue;pantry;5
+ananas;pantry;5
+melon;pantry;5
+pastèque;pantry;5
+poire;pantry;5
+figue;pantry;5
+fruit;pantry;5
+pomme;pantry;14
+orange;pantry;14
+clémentine;pantry;14
+pamplemousse;pantry;14
+kiwi;pantry;14
+fruit de la passion;pantry;14
+grenade;pantry;14
+coing;pantry;14
+carotte;fridge;21
+céleri-rave;fridge;21
+betterave;fridge;21
+navet;fridge;21
+panais;fridge;21
+chou;fridge;21
+chou rouge;fridge;21
+citron;fridge;21
+citron vert;fridge;21
+gingembre;fridge;21
+piment;fridge;21
+citronnelle;fridge;21
+salade;fridge;3
+cresson;fridge;3
+mesclun;fridge;3
+mâche;fridge;3
+roquette;fridge;3
+épinard;fridge;3
+champignon;fridge;3
+cèpe;fridge;3
+girolle;fridge;3
+morille;fridge;3
+germe de soja;fridge;3
+fraise;fridge;3
+framboise;fridge;3
+myrtille;fridge;3
+mûre;fridge;3
+groseille;fridge;3
+asperge;fridge;3
+persil;fridge;5
+basilic;fridge;5
+coriandre;fridge;5
+ciboulette;fridge;5
+menthe;fridge;5
+aneth;fridge;5
+estragon;fridge;5
+cerfeuil;fridge;5
+herbes;fridge;5
+cerise;fridge;5
+raisin;fridge;5
+haricot vert;fridge;5
+petit pois;fridge;5
+fève;fridge;5
+brocoli;fridge;5
+romarin;fridge;10
+thym;fridge;10
+sauge;fridge;10
+persillade;fridge;10
+oeuf;fridge;21
+jaune d'oeuf;fridge;2
+blanc d'oeuf;fridge;2
+crème chantilly;fridge;2
+lait;pantry;60
+lait végétal;pantry;60
+crème végétale;pantry;60
+lait ribot;fridge;5
+ricotta;fridge;5
+fromage frais;fridge;5
+beurre;fridge;45
+margarine;fridge;45
+parmesan;fridge;30
+gruyère;fridge;30
+comté;fridge;30
+emmental;fridge;30
+cheddar;fridge;30
+gouda;fridge;30
+mimolette;fridge;30
+tofu;fridge;30
+steak végétal;fridge;30
+halloumi;fridge;30
+feta;fridge;30
+gnocchi;fridge;30
+ravioli;fridge;30
+feuille de brick;fridge;30
+pâte feuilletée;fridge;30
+pâte brisée;fridge;30
+pâte sablée;fridge;30
+pâte à pizza;fridge;30
+pâte filo;fridge;30
+yaourt;fridge;21
+fromage blanc;fridge;21
+crème;fridge;21
+crème fraîche;fridge;21
+mascarpone;fridge;21
+mozzarella;fridge;21
+raclette;fridge;21
+fromage;fridge;21
+fromage râpé;fridge;21
+quenelle;fridge;21
+bleu;fridge;21
+roquefort;fridge;21
+gorgonzola;fridge;21
+kéfir;fridge;21
+boeuf haché;fridge;1
+chair à saucisse;fridge;1
+foie;fridge;1
+rognon;fridge;1
+lardon;fridge;5
+bacon;fridge;5
+jambon;fridge;5
+pâté de campagne;fridge;5
+rillettes;fridge;5
+boudin;fridge;5
+andouille;fridge;5
+foie gras;fridge;5
+chorizo;fridge;14
+jambon cru;fridge;14
+saucisson;pantry;30
+saumon fumé;fridge;7
+truite fumée;fridge;7
+haddock;fridge;7
+surimi;fridge;7
+oeufs de poisson;fridge;7
+pain;pantry;2
+pain de mie;pantry;7
+pain burger;pantry;7
+brioche;pantry;7
+tortilla;pantry;30
+pain d'épices;pantry;30
+biscotte;pantry;
+cornichon;fridge;30
+olive;fridge;30
+câpre;fridge;30
+moutarde;fridge;30
+mayonnaise;fridge;30
+ketchup;fridge;30
+pesto;fridge;30
+miso;fridge;30
+tomate séchée;fridge;30
+citron confit;fridge;30
+soupe;fridge;5
+bouillon;fridge;5
+noix de coco;pantry;60
+farine complète;pantry;60
+levure;fridge;14

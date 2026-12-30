@@ -48,7 +48,8 @@ class RecipeBody(BaseModel):
 @food_router.get("")
 async def list_foods(_: CurrentAccount):
     """The foods the app knows. Common to everyone."""
-    return [{"id": f.id, "fr": f.fr, "en": f.en} for f in ingredients.foods().values()]
+    return [{"id": f.id, "fr": f.fr, "en": f.en, "aisle": f.aisle, "days": ingredients.keeping(f.id)[1]}
+            for f in ingredients.foods().values()]
 
 
 # `shared_by` is null for our own recipes, and names the household otherwise.

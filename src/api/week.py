@@ -1,4 +1,4 @@
-"""The week's plan and the shopping list, kept the same on every phone.
+"""The week's plan, the shopping list and the stock, kept the same on every phone.
 
 Phones change things while offline, so changes arrive as a list, maybe late, maybe twice.
 Each one has an id and is applied once. Each touches one thing only (a tick does not carry
@@ -25,6 +25,8 @@ router = APIRouter(prefix="/api/h/{household_id}")
 
 PAST_DAYS = 60
 MAX_ITEMS = 1000
+LEFTOVER_DAYS = 3  # sante.fr: home-made leftovers, in the fridge
+FREEZER_DAYS = 90
 
 Meal = Literal["lunch", "dinner"]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -74,6 +76,7 @@ class PlanAdd(Change):
     place_id: UUID | None = None
     title: Title | None = None
     servings: Servings | None = None
+    stock: UUID | None = None
 
 
 class PlanEdit(Change):
@@ -90,8 +93,44 @@ class PlanDelete(Change):
     entry: UUID
 
 
+class PlanCooked(Change):
+    type: Literal["plan.cooked"]
+    entry: UUID
+    cooked: bool
+
+
+class StockFields(Change):
+    stock: UUID
+    place: Literal["fridge", "freezer", "pantry"] | None = None
+    quantity: Annotated[float, Field(gt=0, le=1_000_000, allow_inf_nan=False)] | None = None
+    unit: str | None = None
+    expires_on: date | None = None
+    estimated: bool = True
+    thawed: bool = False
+    portions: Servings | None = None
+
+
+class StockAdd(StockFields):
+    type: Literal["stock.add"]
+    name: Words
+    leftover: bool = False
+    recipe_id: UUID | None = None
+
+
+class StockSet(StockFields):
+    """Only what is sent changes, so that two edits of different things both survive."""
+    type: Literal["stock.set"]
+    name: Words | None = None
+
+
+class StockRemove(Change):
+    type: Literal["stock.remove"]
+    stock: UUID
+
+
 ANY_CHANGE = TypeAdapter(Annotated[
-    ItemAdd | ItemTick | ItemName | ItemDelete | ItemClear | PlanAdd | PlanEdit | PlanDelete,
+    ItemAdd | ItemTick | ItemName | ItemDelete | ItemClear | PlanAdd | PlanEdit | PlanDelete
+    | PlanCooked | StockAdd | StockSet | StockRemove,
     Field(discriminator="type"),
 ])
 
@@ -113,7 +152,7 @@ async def _state(conn: asyncpg.Connection, household: Household) -> dict:
     entries = await conn.fetch(
         "SELECT e.id, e.day, e.meal, e.kind, r.id AS recipe_id, p.id AS place_id, "
         "       coalesce(r.title, p.name, e.title) AS title, coalesce(e.servings, r.servings) AS servings, "
-        "       r.servings IS NOT NULL AS scalable, e.listed "
+        "       r.servings IS NOT NULL AS scalable, e.listed, e.cooked, e.stock_id "
         "FROM plan_entry e LEFT JOIN recipe r ON r.id = e.recipe_id LEFT JOIN place p ON p.id = e.place_id "
         "WHERE e.household_id = $1 AND e.day >= current_date - $2::int ORDER BY e.day, e.created_at, e.id",
         household.id, PAST_DAYS,
@@ -130,7 +169,13 @@ async def _state(conn: asyncpg.Connection, household: Household) -> dict:
         household.id,
     ):
         needs.setdefault(n["item_id"], []).append(n)
+    stock = await conn.fetch(
+        "SELECT s.id, s.name, s.food, s.place, s.quantity, s.unit, s.expires_on, s.estimated, s.thawed, s.leftover, "
+        "       r.id AS recipe_id, s.portions "
+        "FROM stock_item s LEFT JOIN recipe r ON r.id = s.recipe_id "
+        "WHERE s.household_id = $1 ORDER BY s.expires_on NULLS LAST, s.created_at, s.id", household.id)
     return {
+        "stock": [dict(s) for s in stock],
         "entries": [dict(e) for e in entries],
         "items": [
             {**dict(i),
@@ -171,6 +216,27 @@ async def _corrections(conn: asyncpg.Connection, household: Household) -> dict[s
         "SELECT phrase, food FROM food_correction WHERE household_id = $1", household.id)}
 
 
+async def _bought(conn: asyncpg.Connection, household: Household, item: asyncpg.Record) -> None:
+    """A ticked item reaches the stock, if it is a food we know."""
+    food = item["food"]
+    if food not in ingredients.foods() or food in shopping.NOT_BOUGHT:
+        return
+    place, days = ingredients.keeping(food)
+    # A new packet of flour is not worth a second line. We no longer know how much there is.
+    if days is None and await conn.fetchval(
+        "UPDATE stock_item SET quantity = NULL, unit = NULL WHERE household_id = $1 AND food = $2 "
+        "AND place = 'pantry' AND expires_on IS NULL RETURNING true", household.id, food,
+    ):
+        return
+    # The amount the plan needs is not what people buy. The amount they wrote is.
+    line = ingredients.read(item["name"]) if item["name"] else None
+    quantity = line.quantity_max or line.quantity if line and line.food == food else None
+    await conn.execute(
+        "INSERT INTO stock_item (household_id, id, name, food, place, quantity, unit, expires_on) "
+        "VALUES ($1, $2, '', $3, $4, $5, $6, current_date + $7::int) ON CONFLICT (household_id, id) DO NOTHING",
+        household.id, item["id"], food, place, quantity, line.unit if quantity else None, days)
+
+
 async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None:
     h = household.id
     match c:
@@ -184,8 +250,13 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
                 h, c.item, c.name, food, ingredients.foods()[food].aisle if food else "other",
             )
         case ItemTick():
-            await conn.execute(
-                "UPDATE shopping_item SET done = $3 WHERE household_id = $1 AND id = $2", h, c.item, c.done)
+            item = await conn.fetchrow(
+                "UPDATE shopping_item SET done = $3 WHERE household_id = $1 AND id = $2 AND done <> $3 "
+                "RETURNING id, name, food", h, c.item, c.done)
+            if item and c.done:
+                await _bought(conn, household, item)
+            elif item:
+                await conn.execute("DELETE FROM stock_item WHERE household_id = $1 AND id = $2", h, c.item)
         case ItemName():
             food = ingredients.read(c.name, await _corrections(conn, household)).food
             await conn.execute(
@@ -201,6 +272,8 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
                 "DELETE FROM shopping_item WHERE household_id = $1 AND id = ANY($2::uuid[]) AND done", h, c.items)
         case PlanAdd():
             title, recipe, place = c.title, None, None
+            stock = await conn.fetchval(
+                "SELECT id FROM stock_item WHERE household_id = $1 AND id = $2 AND leftover", h, c.stock)
             if c.kind in ("recipe", "leftover") and c.recipe_id:
                 recipe, title = c.recipe_id, await conn.fetchval("SELECT title FROM recipe WHERE id = $1", c.recipe_id)
             elif c.kind == "place" and c.place_id:
@@ -208,9 +281,9 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
             if not title or (c.kind == "recipe" and not recipe) or (c.kind == "place" and not place):
                 raise Refused
             await conn.execute(
-                "INSERT INTO plan_entry (household_id, id, day, meal, kind, recipe_id, place_id, title, servings) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (household_id, id) DO NOTHING",
-                h, c.entry, c.day, c.meal, c.kind, recipe, place, title, c.servings,
+                "INSERT INTO plan_entry (household_id, id, day, meal, kind, recipe_id, place_id, title, servings, stock_id) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (household_id, id) DO NOTHING",
+                h, c.entry, c.day, c.meal, c.kind, recipe, place, title, c.servings, stock,
             )
         case PlanEdit():
             old = await conn.fetchrow(
@@ -237,6 +310,44 @@ async def _apply(conn: asyncpg.Connection, household: Household, c: Any) -> None
                 "DELETE FROM shopping_need WHERE household_id = $1 AND entry_id = $2 RETURNING item_id", h, c.entry)]
             await conn.execute("DELETE FROM plan_entry WHERE household_id = $1 AND id = $2", h, c.entry)
             await _drop_unneeded(conn, household, items)
+        case PlanCooked():
+            await conn.execute(
+                "UPDATE plan_entry SET cooked = $3 WHERE household_id = $1 AND id = $2", h, c.entry, c.cooked)
+        case StockAdd():
+            if (c.unit and c.unit not in ingredients.UNITS) or await conn.fetchval(
+                    "SELECT count(*) FROM stock_item WHERE household_id = $1", h) >= MAX_ITEMS:
+                raise Refused
+            line = ingredients.read(c.name, await _corrections(conn, household))
+            food = None if c.leftover else line.food
+            place, days = ("fridge", LEFTOVER_DAYS) if c.leftover else ingredients.keeping(food)
+            if c.place and c.place != place:
+                place, days = c.place, FREEZER_DAYS if c.place == "freezer" else days
+            quantity, unit = (c.quantity, c.unit) if c.quantity or c.leftover else (line.quantity, line.unit)
+            recipe = await conn.fetchval("SELECT id FROM recipe WHERE id = $1", c.recipe_id)
+            await conn.execute(
+                "INSERT INTO stock_item (household_id, id, name, food, place, quantity, unit, expires_on, estimated, "
+                "thawed, leftover, recipe_id, portions) VALUES ($1, $2, $3, $4, $5, $6, $7, "
+                "coalesce($8, current_date + $9::int), $10, $11, $12, $13, $14) ON CONFLICT (household_id, id) DO NOTHING",
+                # A plain "2 kg de pommes" is an amount and a food: no need to keep the words.
+                h, c.stock, "" if food and line.status == "read" and line.quantity else c.name, food, place, quantity,
+                unit if quantity else None, c.expires_on, None if "expires_on" in c.model_fields_set else days,
+                c.estimated or not c.expires_on, c.thawed, c.leftover, recipe, c.portions,
+            )
+        case StockSet():
+            if c.unit and c.unit not in ingredients.UNITS:
+                raise Refused
+            values = {f: getattr(c, f) for f in ("place", "quantity", "unit", "expires_on", "estimated", "thawed",
+                                                 "portions", "name") if f in c.model_fields_set}
+            if any(values.get(f, "") is None for f in ("place", "name")):
+                raise Refused
+            if c.name:
+                values["food"] = ingredients.read(c.name, await _corrections(conn, household)).food
+            if values:  # the names come from the list above, never from the request
+                await conn.execute(
+                    f"UPDATE stock_item SET {', '.join(f'{f} = ${n}' for n, f in enumerate(values, 3))} "
+                    "WHERE household_id = $1 AND id = $2", h, c.stock, *values.values())
+        case StockRemove():
+            await conn.execute("DELETE FROM stock_item WHERE household_id = $1 AND id = $2", h, c.stock)
 
 
 class SyncBody(BaseModel):
@@ -277,7 +388,7 @@ async def _needs(conn: asyncpg.Connection, household: Household, where: str, *ar
     entries = await conn.fetch(
         "SELECT e.id, e.day, r.id AS recipe_id, r.title, coalesce(e.servings, r.servings)::float / r.servings AS factor "
         "FROM plan_entry e JOIN recipe r ON r.id = e.recipe_id "
-        f"WHERE e.household_id = $1 AND e.kind = 'recipe' AND NOT e.listed AND {where} ORDER BY e.day, e.created_at",
+        f"WHERE e.household_id = $1 AND e.kind = 'recipe' AND NOT e.listed AND NOT e.cooked AND {where} ORDER BY e.day, e.created_at",
         household.id, *args,
     )
     lines: dict[UUID, list] = {}
@@ -295,6 +406,10 @@ async def preview_needs(start: date, household: CurrentHousehold, until: date | 
     async with household.tx() as conn:
         entries, needs = await _needs(
             conn, household, "e.day BETWEEN $2 AND $3", start, until or start + timedelta(days=6))
+        stock: dict[str, list] = {}
+        for s in await conn.fetch(
+                "SELECT food, quantity, unit FROM stock_item WHERE household_id = $1 AND food IS NOT NULL", household.id):
+            stock.setdefault(s["food"], []).append((s["quantity"], s["unit"]))
     titles = {e["id"]: e["title"] for e in entries}
     covered = {entry for need in needs for entry, *_ in need.parts}
     return {
@@ -303,6 +418,7 @@ async def preview_needs(start: date, household: CurrentHousehold, until: date | 
         "empty": [title for entry, title in titles.items() if entry not in covered],
         "needs": [
             {"key": n.key, "name": n.name, "food": n.food, "aisle": n.aisle, "staple": n.staple,
+             "have": shopping.enough(stock.get(n.food, []), ((q, u) for _, q, u in n.parts)),
              "amounts": shopping.total((q, u) for _, q, u in n.parts),
              "meals": list(dict.fromkeys(titles[e] for e, *_ in n.parts))}
             for n in needs
