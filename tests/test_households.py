@@ -135,3 +135,16 @@ async def test_requests_without_our_header_are_refused(app, pair):
     a, ha, *_ = pair
     response = await a.post(f"/api/h/{ha}/recipes", json={"title": "x"}, headers={"X-Miam": ""})
     assert response.status_code == 403
+
+
+async def test_an_owner_who_goes_takes_no_key(pair):
+    """Invitations kept by someone removed, or no longer an owner, stop working."""
+    a, ha, b, _ = pair
+    for go in ("remove", "demote"):
+        await ok(b.post("/api/invitations/accept", json={"token": await invite(a, ha, "member")}))
+        await ok(a.patch(f"/api/h/{ha}/members/{await me(b)}", json={"role": "owner"}))
+        kept = await invite(b, ha, "member")
+        if go == "demote":
+            await ok(a.patch(f"/api/h/{ha}/members/{await me(b)}", json={"role": "member"}))
+        await ok(a.delete(f"/api/h/{ha}/members/{await me(b)}"))
+        assert (await b.post("/api/invitations/accept", json={"token": kept})).status_code == 404, go

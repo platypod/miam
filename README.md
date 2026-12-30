@@ -3,21 +3,30 @@
 What to eat, at home or outside, for several households. Self-hosted, phone first,
 in French and English.
 
-**Status: early development.** Households, sharing, recipes, places to eat, the week's plan,
-the shopping list, the stock, suggestions, votes, nutrition, seasons and closure alerts work. The full plan is in
+**Status: every planned feature is built, and it is young.** Keep [backups](#backups). The
+reasons behind the choices are in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
 
-You need Docker.
+You need Docker with Compose, and nothing else.
 
 ```sh
+git clone https://github.com/platypod/miam.git && cd miam
 cp .env.example .env    # then fill in the three secrets
-docker compose up -d
+docker compose up -d --wait
 docker compose logs app | grep "setup code"
 ```
 
 Open <http://localhost:8080> and create the first administrator with that code.
+
+**On phones, use HTTPS.** Installing the app, offline use and the position all need it. Put a
+reverse proxy with a certificate (Caddy, Traefik, nginx...) in front of port 8080, set
+`PUBLIC_URL` to the address people type, and run `docker compose up -d` again. The proxy must
+not buffer `/api/h/*/week/events`, which carries live updates.
+
+**To update:** back up, then `git pull`, `docker compose up -d --build --wait`. The database is
+upgraded at startup. Going back to an older version means restoring the backup.
 
 To sign in through a provider such as Authelia instead, fill in the `OIDC_` settings
 in `.env`. Local accounts are then turned off, and people who already had one start
@@ -141,7 +150,43 @@ your browser, only when you tap it. Importing a recipe or a link reads that page
 
 ## Backups
 
-Save the database **and** the `data` volume, which holds the photos.
+```sh
+scripts/backup.sh                                  # writes backups/miam-<date>/
+scripts/restore.sh backups/miam-20260101-030000    # here, or on a new machine
+```
+
+A backup holds the database and the photos, and is checked for reading. It contains allergies,
+addresses and emails in clear: **copy it to another machine, somewhere private**, with your
+`.env`. Run it every night from cron, and delete old folders yourself.
+
+A restore goes into a new database that takes the place of the current one only once it is
+complete. The previous one stays as `miam_before` until you drop it. Everyone signs in again.
+Passwords in `.env` may differ from the ones used when the backup was made.
+
+Without Compose, save the database with `pg_dump --format=custom --no-owner` **and** the
+`DATA_DIR` folder. Always restore into an empty database: `pg_restore --clean` over a newer
+one leaves tables that stop Miam from starting.
+
+## Security
+
+- Two barriers separate households: the code, and PostgreSQL's row-level security. Tests attack
+  every route from another household.
+- Passwords are hashed with Argon2, sessions and invitations are stored as hashes, and ten wrong
+  passwords block an email for 15 minutes. Vote links are stored as they are, so that the
+  household can show them again; they stop working two days after the vote.
+- Links to import are fetched only from public addresses, never from your network.
+- Someone without an account can only sign in, open an invitation, or answer a vote they have
+  the link of, with requests of 20 kB at most.
+- The container runs without root, without privileges, on a read-only file system.
+
+What it does not do:
+
+- **Whoever runs the server can read everything.** Miam administrators cannot, in the app.
+- Removing someone from your login provider does not end their Miam session, which lasts up to
+  30 days: also disable the account in Miam.
+- The address of your server and the plain HTTP port are yours to protect: use HTTPS.
+
+To report a flaw, open an issue without the details and ask for a private contact.
 
 ## Develop
 

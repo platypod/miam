@@ -7,7 +7,7 @@ from os import environ
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -15,14 +15,20 @@ import closures
 import db
 import osm
 from api import auth, households, people, photos, places, recipes, tonight, votes, week
+from api.deps import current_account
 from config import settings
 
 logging.basicConfig(force=True, level=environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # it logs whole addresses: positions, searches
 log = logging.getLogger("miam")
 DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 _tiles = urlsplit(settings.tile_url)
-MAX_BODY = 35_000_000
+# The largest request body, checked before anything reads it: a few MB of crafted JSON takes
+# hundreds of MB of memory. Someone without an account has no use for more than the first.
+SIGNED_OUT_BODY = 20_000
+MAX_BODY = 1_000_000
+LARGER = {"/photos": 16_000_000, "/places/import/read": 35_000_000, "/places/import": 10_000_000}
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -49,8 +55,8 @@ async def lifespan(_: FastAPI):
     await db.disconnect()
 
 
-app = FastAPI(title="Miam", lifespan=lifespan, docs_url="/api/docs", redoc_url=None,
-              openapi_url="/api/openapi.json")
+# No interactive docs: they would run a CDN's script on an address where people are signed in.
+app = FastAPI(title="Miam", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 # Only carries the OpenID Connect state between leaving for the provider and
 # coming back. Real sessions are in the database (api/auth.py).
@@ -58,19 +64,33 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_co
                    max_age=600, same_site="lax", https_only=settings.https)
 
 
+async def _refusal(request: Request) -> tuple[int, str] | None:
+    # A body of unknown length is refused too.
+    length = request.headers.get("content-length") or "0"
+    if "transfer-encoding" in request.headers or not length.isdecimal():
+        return 413, "file_too_large"
+    if int(length) <= SIGNED_OUT_BODY:
+        return None
+    limit = next((size for end, size in LARGER.items() if request.url.path.endswith(end)), MAX_BODY)
+    if int(length) > limit:
+        return 413, "file_too_large"
+    try:
+        await current_account(request)
+    except HTTPException as e:
+        return e.status_code, e.detail
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     # Another site can make a browser send a form, but not this header.
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-miam") != "1":
         response = JSONResponse({"detail": "missing_header"}, 403)
-    # Refused before anything reads it. A body of unknown length is refused too.
-    elif "transfer-encoding" in request.headers or int(request.headers.get("content-length") or 0) > MAX_BODY:
-        response = JSONResponse({"detail": "file_too_large"}, 413)
+    elif refusal := await _refusal(request):
+        response = JSONResponse({"detail": refusal[1]}, refusal[0])
     else:
         response = await call_next(request)
-    if not request.url.path.startswith("/api/docs"):  # Swagger loads from a CDN
-        for name, value in SECURITY_HEADERS.items():
-            response.headers.setdefault(name, value)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
     if request.url.path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
     return response

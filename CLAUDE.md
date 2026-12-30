@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 7 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are built.
 
 | Layer | Choice |
 |---|---|
@@ -102,6 +102,15 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 7 are
 
 - Always re-encoded by `photos.py`, which also removes the position a phone writes in them.
 - Files live in `DATA_DIR/photos/<household>/`; who may see one is decided by the database.
+
+## Limits, backups
+
+- `main.py` refuses a body over 20 kB from anyone signed out, before reading it, and over 1 MB
+  otherwise. JSON takes about 45 times its size in memory. A route that needs more goes in `LARGER`.
+- Someone who stops being an owner, or is disabled, loses the invitations they made.
+- Never log an address that carries a search or a position (`httpx` logs are off for that).
+- `scripts/restore.sh` restores beside the current database, then swaps. Never `--clean` over it:
+  tables from newer migrations would stay, and the migration would fail at startup.
 
 ## Other conventions
 

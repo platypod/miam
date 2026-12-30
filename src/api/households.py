@@ -106,11 +106,18 @@ async def _keep_an_owner(conn: asyncpg.Connection, household_id: UUID, leaving: 
         raise error(409, "last_owner")
 
 
+async def _revoke(conn: asyncpg.Connection, household_id: UUID, account_id: UUID) -> None:
+    """No longer an owner: the invitations they made, and may have kept, stop working."""
+    await conn.execute("DELETE FROM invitation WHERE household_id = $1 AND created_by = $2 AND used_at IS NULL",
+                       household_id, account_id)
+
+
 @router.patch("/h/{household_id}/members/{account_id}", status_code=204)
 async def change_role(account_id: UUID, body: RoleBody, household: OwnedHousehold):
     async with household.tx() as conn:
         if body.role == "member":
             await _keep_an_owner(conn, household.id, account_id)
+            await _revoke(conn, household.id, account_id)
         done = await conn.fetchval(
             "UPDATE membership SET role = $3 WHERE household_id = $1 AND account_id = $2 "
             "RETURNING account_id",
@@ -134,6 +141,7 @@ async def remove_member(account_id: UUID, household: CurrentHousehold):
             raise error(404, "not_found")
         if role == "owner":
             await _keep_an_owner(conn, household.id, account_id)
+        await _revoke(conn, household.id, account_id)
         await conn.execute(
             "DELETE FROM membership WHERE household_id = $1 AND account_id = $2",
             household.id, account_id,

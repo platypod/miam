@@ -14,7 +14,7 @@ import osm
 import photos
 import place_import
 import place_links
-from helpers import link, new_household, new_recipe, ok, picture, sign_in
+from helpers import client, link, new_household, new_recipe, ok, picture, sign_in
 
 HEADER = ("name;type;brand;cuisine;vegetarian;vegan;opening_hours;takeaway;siret;phone;website;"
           "meta_name_com;meta_geo_point;meta_osm_id;meta_osm_type\n")
@@ -180,6 +180,15 @@ async def test_body_too_large_is_refused_unread(eater):
     browser, url, _ = eater
     answer = await browser.post(f"{url}/photos", content=b"x", headers={"Content-Length": "99999999"})
     assert answer.status_code == 413
+    assert (await browser.post(f"{url}/places", content=b"x", headers={"Content-Length": "1000001"})).status_code == 413
+    assert (await browser.post(f"{url}/places", content=b"x", headers={"Content-Length": "x"})).status_code == 413
+
+
+async def test_signed_out_bodies_are_small(app, eater):
+    """Reading 33 MB of crafted JSON once took 1.5 GB, from anyone who could reach the vote page."""
+    for path in ("/api/vote/open", "/api/vote/cast", "/api/auth/login", f"{eater[1]}/photos"):
+        answer = await client(app).post(path, content=b"[" * 20_001, headers={"content-type": "application/json"})
+        assert (answer.status_code, answer.json()["detail"]) == (401, "signed_out"), path
 
 
 # ------------------------------------------------------------------- hours

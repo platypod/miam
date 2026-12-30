@@ -11,3 +11,4 @@ frontend/dev-dist/
 # Migrations are code: keep them even where a global gitignore skips *.sql.
 !migrations/*.sql
 /data/
+backups/

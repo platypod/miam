@@ -21,9 +21,23 @@ services:
       LOCAL_LOGIN: ${LOCAL_LOGIN:-}
       TILE_URL: ${TILE_URL:-}
       TILE_ATTRIBUTION: ${TILE_ATTRIBUTION:-}
+      # Passed on only when .env has them: an empty value turns the service off.
+      PLACES_URL:
+      GEOCODER_URL:
+      BUSINESS_URL:
     volumes:
       - data:/data
+    # The app writes its photos, and temporary files. Nothing else.
+    read_only: true
+    tmpfs: /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=4)"]
+      interval: 30s
+      start_period: 30s
 
+  # Not published: only the app reaches it.
   db:
     image: postgres:17-alpine
     restart: unless-stopped

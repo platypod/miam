@@ -51,6 +51,10 @@ class RateLimit:
         return len(hits) >= self.limit
 
     def hit(self, key: str) -> None:
+        # Emails tried once and never again must not pile up.
+        if len(self._hits) >= 10_000:
+            now = time.monotonic()
+            self._hits = defaultdict(deque, {k: v for k, v in self._hits.items() if now - v[-1] <= self.window})
         self._hits[key].append(time.monotonic())
 
     def clear(self, key: str) -> None:

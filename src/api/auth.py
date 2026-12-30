@@ -341,6 +341,7 @@ async def update_account(account_id: UUID, body: AccountUpdate, admin: AdminAcco
             raise error(404, "not_found")
         if body.disabled:
             await conn.execute("DELETE FROM session WHERE account_id = $1", account_id)
+            await conn.execute("DELETE FROM invitation WHERE created_by = $1 AND used_at IS NULL", account_id)
 
 
 @router.post("/admin/accounts/{account_id}/reset-password")
