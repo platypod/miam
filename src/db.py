@@ -22,6 +22,9 @@ _pool: asyncpg.Pool | None = None
 
 
 async def migrate() -> None:
+    migrations = sorted(MIGRATIONS.glob("*.sql"))
+    if not migrations:
+        raise RuntimeError(f"No migrations found in {MIGRATIONS}: this installation is incomplete.")
     app_role = unquote(urlsplit(settings.database_url).username or "")
     conn = await asyncpg.connect(settings.database_owner_url)
     try:
@@ -31,7 +34,7 @@ async def migrate() -> None:
             "(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
         )
         done = {r["name"] for r in await conn.fetch("SELECT name FROM schema_migration")}
-        for path in sorted(MIGRATIONS.glob("*.sql")):
+        for path in migrations:
             if path.name in done:
                 continue
             async with conn.transaction():

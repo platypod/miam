@@ -7,3 +7,6 @@ frontend/node_modules/
 frontend/dist/
 frontend/dev-dist/
 .DS_Store
+
+# Migrations are code: keep them even where a global gitignore skips *.sql.
+!migrations/*.sql
