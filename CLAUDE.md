@@ -31,5 +31,8 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Step 1 is built.
 - API errors are codes, translated in `frontend/src/i18n.ts`. French comes first; `en` has the
   same type, so a missing translation fails the build.
 - Requests that change something need the `X-Miam: 1` header (protection against other sites).
+- Miam may sit behind an access gate (Authelia in front of every request, on platypod). When
+  the gate's login expires, `api.ts` sends the browser through `/api/auth/gate` and back. API
+  calls therefore never follow redirects, and every 401 of ours carries a `detail`.
 - Run one process: the sign-in rate limit is in memory.
 - `make check` runs what CI runs.

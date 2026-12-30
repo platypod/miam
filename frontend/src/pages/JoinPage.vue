@@ -19,6 +19,8 @@ const chosen = ref('')
 function forget() { sessionStorage.removeItem(KEY) }
 
 onMounted(async () => {
+  // An access gate in front of Miam drops what follows the # on the first visit.
+  if (!token) return
   history.replaceState(history.state, '', '/join')
   sessionStorage.setItem(KEY, token)
   const found = await run(async () => {
@@ -48,6 +50,10 @@ const leave = () => { forget(); router.replace('/') }
 
 <template>
   <h1>Miam</h1>
+  <template v-if="!token">
+    <p>{{ $t('join.reopen') }}</p>
+    <button class="quiet" @click="leave">{{ $t('common.back') }}</button>
+  </template>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <button v-if="error && !invitation" class="quiet" @click="leave">{{ $t('common.back') }}</button>
   <template v-if="invitation && config">

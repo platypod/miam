@@ -7,6 +7,8 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Lets the manifest through an access gate such as Authelia.
+      useCredentials: true,
       // Sign-in leaves for the provider through /api: it must reach the server.
       workbox: { navigateFallbackDenylist: [/^\/api\//] },
       manifest: {

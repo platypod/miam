@@ -39,7 +39,7 @@ HOUSEHOLD_ROUTES = {
 # Routes with no household in the URL. Each needs a reason to be here.
 OTHER_ROUTES = {
     # Open to anyone
-    ("GET", "/api/health"), ("GET", "/api/auth/config"),
+    ("GET", "/api/health"), ("GET", "/api/auth/gate"), ("GET", "/api/auth/config"),
     ("GET", "/api/auth/oidc/login"), ("GET", "/api/auth/oidc/callback"),
     ("POST", "/api/auth/setup"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
     # The invitation token is the permission

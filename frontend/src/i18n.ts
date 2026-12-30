@@ -11,7 +11,7 @@ const fr = {
   join: {
     member: 'Rejoindre le foyer « {household} »', link: 'Relier un de vos foyers à « {household} »', account: 'Créer votre compte Miam',
     linkHelp: "Vous pourrez vous partager des recettes, une par une. Rien d'autre ne devient visible.", which: 'Quel foyer relier ?', accept: 'Accepter',
-    needAccount: 'Connectez-vous ou créez un compte pour accepter.', needOwner: "Il faut être responsable d'un foyer pour le relier.", have: "J'ai déjà un compte", already: 'Vous êtes déjà connecté.',
+    needAccount: 'Connectez-vous ou créez un compte pour accepter.', needOwner: "Il faut être responsable d'un foyer pour le relier.", have: "J'ai déjà un compte", already: 'Vous êtes déjà connecté.', reopen: "Vous êtes connecté. Ouvrez à nouveau le lien d'invitation pour continuer.",
   },
   welcome: { title: 'Bienvenue, {name}', text: "Un foyer réunit les personnes qui mangent ensemble. Créez le vôtre, ou ouvrez le lien d'invitation que l'on vous a envoyé.", name: 'Nom du foyer', create: 'Créer le foyer' },
   recipes: {
@@ -36,7 +36,7 @@ const fr = {
   },
   share: { title: 'Lien reçu', none: "Aucun lien trouvé dans ce partage.", create: 'Créer une recette' },
   errors: {
-    offline: 'Pas de connexion au serveur.', unknown: "Une erreur s'est produite.", invalid: 'Vérifiez les champs du formulaire.', signed_out: 'Votre session est terminée.', admin_only: 'Réservé aux administrateurs.', owner_only: 'Réservé aux responsables du foyer.',
+    gate: 'Votre accès a expiré. Rechargez la page.', offline: 'Pas de connexion au serveur.', unknown: "Une erreur s'est produite.", invalid: 'Vérifiez les champs du formulaire.', signed_out: 'Votre session est terminée.', admin_only: 'Réservé aux administrateurs.', owner_only: 'Réservé aux responsables du foyer.',
     not_found: 'Introuvable.', wrong_credentials: 'E-mail ou mot de passe incorrect.', wrong_password: 'Mot de passe actuel incorrect.', wrong_setup_code: "Code d'installation incorrect.", too_many_attempts: "Trop d'essais. Réessayez dans 15 minutes.",
     account_disabled: 'Ce compte est désactivé.', email_taken: 'Un compte existe déjà avec cet e-mail.', last_owner: 'Nommez un autre responsable avant, ou supprimez le foyer.', invitation_invalid: "Cette invitation a expiré ou a déjà servi.",
     same_household: 'Un foyer ne peut pas être relié à lui-même.', already_joined: "C'est déjà fait.", not_yourself: 'Impossible sur votre propre compte.', oidc_failed: 'La connexion a échoué. Réessayez.', oidc_unreachable: 'Le service de connexion ne répond pas.', missing_header: 'Requête refusée.',
@@ -54,7 +54,7 @@ const en: typeof fr = {
   join: {
     member: 'Join the household “{household}”', link: 'Link one of your households to “{household}”', account: 'Create your Miam account',
     linkHelp: 'You will be able to share recipes with each other, one at a time. Nothing else becomes visible.', which: 'Which household?', accept: 'Accept',
-    needAccount: 'Sign in or create an account to accept.', needOwner: 'You must be an owner of a household to link it.', have: 'I already have an account', already: 'You are already signed in.',
+    needAccount: 'Sign in or create an account to accept.', needOwner: 'You must be an owner of a household to link it.', have: 'I already have an account', already: 'You are already signed in.', reopen: 'You are signed in. Open the invitation link again to continue.',
   },
   welcome: { title: 'Welcome, {name}', text: 'A household is the people who eat together. Create yours, or open the invitation link someone sent you.', name: 'Household name', create: 'Create household' },
   recipes: {
@@ -79,7 +79,7 @@ const en: typeof fr = {
   },
   share: { title: 'Link received', none: 'No link found in what was shared.', create: 'Create a recipe' },
   errors: {
-    offline: 'Cannot reach the server.', unknown: 'Something went wrong.', invalid: 'Check the form fields.', signed_out: 'Your session has ended.', admin_only: 'Administrators only.', owner_only: 'Household owners only.',
+    gate: 'Your access has expired. Reload the page.', offline: 'Cannot reach the server.', unknown: 'Something went wrong.', invalid: 'Check the form fields.', signed_out: 'Your session has ended.', admin_only: 'Administrators only.', owner_only: 'Household owners only.',
     not_found: 'Not found.', wrong_credentials: 'Wrong email or password.', wrong_password: 'Wrong current password.', wrong_setup_code: 'Wrong setup code.', too_many_attempts: 'Too many attempts. Try again in 15 minutes.',
     account_disabled: 'This account is disabled.', email_taken: 'An account already uses this email.', last_owner: 'Name another owner first, or delete the household.', invitation_invalid: 'This invitation has expired or was already used.',
     same_household: 'A household cannot be linked to itself.', already_joined: 'Already done.', not_yourself: 'Not possible on your own account.', oidc_failed: 'Sign-in failed. Try again.', oidc_unreachable: 'The sign-in service is not responding.', missing_header: 'Request refused.',

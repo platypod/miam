@@ -91,6 +91,12 @@ async def logout(request: Request, response: Response):
     response.delete_cookie(COOKIE, path="/", secure=settings.https, httponly=True, samesite="lax")
 
 
+@router.get("/auth/gate")
+async def gate():
+    """Where the app sends the browser when an access gate in front of Miam wants a login."""
+    return RedirectResponse("/", 303)
+
+
 # ---------------------------------------------------------- OpenID Connect
 
 
