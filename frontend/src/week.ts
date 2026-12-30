@@ -10,11 +10,12 @@ import { cached, keys, read, remove, write } from './store'
  * Each change is its own entry in the store: two tabs can never overwrite each other's.
  */
 export const live = reactive({ household: '', copy: null as Week | null, waiting: [] as Change[], online: true, refused: false })
-export const week = computed<Week | null>(() => (live.copy || live.waiting.length ? applyChanges(live.copy ?? { entries: [], items: [] }, live.waiting) : null))
+export const week = computed<Week | null>(() => (live.copy || live.waiting.length ? applyChanges(live.copy ?? { entries: [], items: [], stock: [] }, live.waiting) : null))
 
 const changeKeys = (household = '') => keys(`change:${household}`)
 const load = () => {
-  live.copy = read<Week>(`week:${live.household}`)
+  const copy = read<Week>(`week:${live.household}`)
+  live.copy = copy && { ...copy, stock: copy.stock ?? [] } // kept by a version without a stock
   live.waiting = changeKeys(`${live.household}:`).map((k) => read<Change>(k)).filter((c) => c !== null)
 }
 export const unsent = () => changeKeys().length

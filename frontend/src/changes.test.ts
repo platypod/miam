@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyChanges, type Action, type Change, type Week } from './changes.ts'
 
-const empty: Week = { entries: [], items: [] }
+const empty: Week = { entries: [], items: [], stock: [] }
 let n = 0
 const c = (action: Action): Change => ({ ...action, id: String(n++) })
 
@@ -24,6 +24,13 @@ test('applying the same changes again gives the same week', () => {
   const once = applyChanges(empty, changes)
   assert.deepEqual(applyChanges(once, changes), once)
   assert.deepEqual([once.entries[0]!.day, once.entries[0]!.title], ['2026-01-02', 'Noël'])
+})
+
+test('edits of different things in the stock both survive', () => {
+  const start = applyChanges(empty, [c({ type: 'stock.add', stock: 's', name: 'jambon', place: 'fridge' })])
+  const [ham] = applyChanges(start, [c({ type: 'stock.set', stock: 's', quantity: 3, unit: 'slice' }), c({ type: 'stock.set', stock: 's', place: 'freezer' })]).stock
+  assert.deepEqual([ham!.id, ham!.name, ham!.quantity, ham!.place], ['s', 'jambon', 3, 'freezer'])
+  assert.deepEqual(applyChanges(start, [c({ type: 'stock.remove', stock: 's' }), c({ type: 'stock.set', stock: 's', quantity: 1 })]), empty)
 })
 
 test('emptying the basket spares what was put back, and changes to gone things do nothing', () => {

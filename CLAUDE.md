@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 4 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 5 are built.
 
 | Layer | Choice |
 |---|---|
@@ -63,6 +63,15 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 4 are
   something changed, never what.
 - What the phone keeps goes through `store.ts`, under the account's id, and is erased at
   sign-out. Unsent changes are never dropped to make room.
+
+## Stock
+
+- `src/data/keeping.csv` says where a food goes and for how many days, by food or by
+  `aisle:`. No number means it lasts: no date, and never two lines for it.
+- **The amount a plan needs is not the amount people buy.** Only what a person wrote becomes a
+  quantity. A null quantity means "there is some".
+- `frontend/src/cooking.ts` proposes what a recipe used up; a person always confirms.
+- Never offer to extend the date of meat, fish or leftovers, nor to freeze thawed food again.
 
 ## Photos
 

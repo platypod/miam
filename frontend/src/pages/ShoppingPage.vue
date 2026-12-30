@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import type { Food } from '../api'
 import type { Item } from '../changes'
+import HomeTabs from '../HomeTabs.vue'
 import { byAisle, itemAmounts, itemName } from '../aisles'
 import { foodName, loadFoods } from '../recipe'
 import { active } from '../session'
@@ -15,7 +16,7 @@ onMounted(async () => { try { foods.value = await loadFoods() } catch { /* names
 const name = (i: Item) => itemName(i, foods.value)
 const aisles = computed(() => byAisle((week.value?.items ?? []).filter((i) => !i.done), name))
 const basket = computed(() => (week.value?.items ?? []).filter((i) => i.done))
-const unlisted = computed(() => (week.value?.entries ?? []).filter((e) => e.kind === 'recipe' && e.recipe_id && !e.listed && e.day >= today() && e.day <= addDays(today(), 6)).length)
+const unlisted = computed(() => (week.value?.entries ?? []).filter((e) => e.kind === 'recipe' && e.recipe_id && !e.listed && !e.cooked && e.day >= today() && e.day <= addDays(today(), 6)).length)
 
 const added = ref('')
 const add = () => {
@@ -34,6 +35,7 @@ const clear = () => change({ type: 'item.clear', items: basket.value.map((i) => 
 
 <template>
   <div class="head"><div><h1>{{ $t('shopping.title') }}</h1><span class="soft">{{ active?.name }}</span></div></div>
+  <HomeTabs />
   <SyncState />
   <form class="add" @submit.prevent="add">
     <input v-model="added" maxlength="500" list="foods" enterkeyhint="done" :placeholder="$t('shopping.hint')" :aria-label="$t('shopping.add')" />

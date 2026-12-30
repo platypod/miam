@@ -88,6 +88,7 @@ const drop = () => run(async () => {
     <RouterLink v-if="recipe.steps.length" class="button" style="margin: 8px 0" :to="{ path: `${path}/cook`, query: factor === 1 ? {} : { x: factor } }">{{ $t('recipes.cook') }}</RouterLink>
 
     <RouterLink class="button quiet" style="margin: 8px 0 8px 8px" :to="{ path: '/week/add', query: { recipe: recipe.id, for: recipe.servings ? wanted : undefined } }">{{ $t('week.add') }}</RouterLink>
+    <RouterLink class="button quiet" style="margin: 8px 0 8px 8px" :to="{ path: `${path}/cooked`, query: recipe.servings ? { for: wanted } : { x: factor } }">{{ $t('cooked.button') }}</RouterLink>
 
     <template v-if="recipe.ingredients.length">
       <div class="head" style="margin: 20px 0 8px">

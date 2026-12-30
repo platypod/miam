@@ -3,8 +3,8 @@
 What to eat, at home or outside, for several households. Self-hosted, phone first,
 in French and English.
 
-**Status: early development.** Households, sharing, recipes, places to eat, the week's plan
-and the shopping list work. Stock and suggestions come next. The full plan is in
+**Status: early development.** Households, sharing, recipes, places to eat, the week's plan,
+the shopping list and the stock work. Suggestions come next. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -78,9 +78,25 @@ address service with `GEOCODER_URL`.
 - **Everyone sees changes at once**, and it all **works without a network**: the week, its
   recipes and the list. Changes made offline are sent when Miam is open and the network is
   back. If one person ticks an item while another rewords it, both changes are kept.
-- Neither the plan nor the list can be shared with another household.
+- Neither the plan, the list nor the stock can be shared with another household.
 
 Offline use needs HTTPS. Signing out erases what the phone kept.
+
+## At home
+
+A stock that asks for little, and never claims to be exact:
+
+- **Ticking an item while shopping** adds it, with an estimated date. Unticking removes it.
+- **"Cooked it"** suggests what is finished and what is left. You correct it, and say how many
+  portions remain: they become leftovers you can plan.
+- What should be eaten soon comes first, with recipes that use it. Past its date, Miam asks
+  "still there?" instead of dropping it.
+- The shopping list leaves unticked what you already have.
+
+**The dates are cautious estimates for unopened food, not safety advice.** The date on the
+packet wins: type it in. They follow [foodsafety.gov](https://www.foodsafety.gov/food-safety-charts/cold-food-storage-charts)
+for raw meat and fish and [sante.fr](https://www.sante.fr/petit-guide-de-la-conservation-des-aliments-et-regles-dhygiene)
+for leftovers; the others are our own.
 
 ## Backups
 

@@ -98,3 +98,6 @@ form.add { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .list > li.item > form.fix { flex: 1; padding: 8px 10px 8px 0; }
 .check.done span { text-decoration: line-through; color: var(--soft); }
 .day { scroll-margin-top: calc(12px + env(safe-area-inset-top)); }
+.grow { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+.list > li.item > button.small { flex: none; padding: 4px 10px; }
+.meal .line { gap: 4px; }

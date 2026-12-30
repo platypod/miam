@@ -4,7 +4,8 @@ export interface Household { id: string; name: string; role: 'owner' | 'member' 
 export interface Member { id: string; name: string; role: 'owner' | 'member' }
 export interface Linked { id: string; name: string }
 export interface Invitation { id: string; kind: 'member' | 'link'; expires_at: string }
-export interface Food { id: string; fr: string; en: string }
+/** `days`: how long it keeps once bought. Null when it lasts. */
+export interface Food { id: string; fr: string; en: string; aisle: string; days: number | null }
 export interface Ingredient {
   id: string; raw: string; status: 'read' | 'unread' | 'checked' | 'heading'; quantity: number | null; quantity_max: number | null
   unit: string | null; food: string | null; qty_start: number | null; qty_end: number | null

@@ -47,7 +47,7 @@ const fr = {
     status: 'Les adresses sans indication sont', save: 'Importer {n} adresse | Importer {n} adresses', done: 'Ajoutées : {added}. Déjà présentes : {skipped}.',
   },
   amounts: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', cm: 'cm', tbsp: 'cuillère à soupe | cuillères à soupe', tsp: 'cuillère à café | cuillères à café', piece: 'morceau | morceaux', slice: 'tranche | tranches', clove: 'gousse | gousses', pinch: 'pincée | pincées', packet: 'sachet | sachets', can: 'boîte | boîtes', jar: 'pot | pots', carton: 'brique | briques', bottle: 'bouteille | bouteilles', glass: 'verre | verres', cup: 'tasse | tasses', bunch: 'botte | bottes', sprig: 'brin | brins', leaf: 'feuille | feuilles', handful: 'poignée | poignées', knob: 'noix | noix', cube: 'cube | cubes', bar: 'tablette | tablettes', stick: 'bâton | bâtons', roll: 'rouleau | rouleaux', ball: 'boule | boules', head: 'tête | têtes', ladle: 'louche | louches', drizzle: 'filet | filets', drop: 'goutte | gouttes', capful: 'bouchon | bouchons', zest: 'zeste | zestes', oz: 'once | onces', lb: 'livre | livres' },
-  aisles: { produce: 'Fruits et légumes', bakery: 'Boulangerie', meat: 'Viande', fish: 'Poisson', dairy: 'Frais', grocery: 'Épicerie', canned: 'Conserves', condiments: 'Huiles et condiments', spices: 'Épices', baking: 'Farine, sucre et pâtisserie', drinks: 'Boissons', alcohol: 'Vins et alcools', other: 'Autres', frozen: 'Surgelés', staples: 'Vous en avez sûrement' },
+  aisles: { produce: 'Fruits et légumes', bakery: 'Boulangerie', meat: 'Viande', fish: 'Poisson', dairy: 'Frais', grocery: 'Épicerie', canned: 'Conserves', condiments: 'Huiles et condiments', spices: 'Épices', baking: 'Farine, sucre et pâtisserie', drinks: 'Boissons', alcohol: 'Vins et alcools', other: 'Autres', frozen: 'Surgelés', home: 'Déjà à la maison', staples: 'Vous en avez sûrement' },
   week: {
     title: 'Semaine', previous: 'Semaine précédente', next: 'Semaine suivante', today: "aujourd'hui", lunch: 'Midi', dinner: 'Soir', meal: 'Repas', add: 'Mettre au menu', remove: 'Retirer du menu', leftoverOf: 'Restes : {title}', for: 'pour {n}', out: 'dehors',
     kind: { recipe: 'Recette', place: 'Adresse', leftover: 'Restes', text: 'Autre' }, search: { recipe: 'Chercher une recette', place: 'Chercher une adresse', leftover: 'Restes de quoi ?', text: 'Chez Ana, pique-nique…' }, write: 'Noter « {title} »',
@@ -56,6 +56,14 @@ const fr = {
   shopping: {
     title: 'Courses', add: 'Ajouter à la liste', hint: 'Lait, 6 œufs…', empty: 'La liste est vide.', allDone: 'Tout est dans le panier.', basket: 'Dans le panier', clear: 'Vider',
     fromPlan: "Ajouter les ingrédients de {n} plat prévu | Ajouter les ingrédients de {n} plats prévus", plan: 'Ingrédients du menu', until: "Repas d'aujourd'hui au", untick: 'Décochez ce que vous avez déjà.', nothing: "Aucun plat prévu à ajouter jusqu'à cette date.", noIngredients: 'Sans ingrédients notés : {titles}.', save: 'Ajouter {n} article | Ajouter {n} articles',
+  },
+  stock: {
+    title: 'À la maison', add: 'Ajouter à la maison', empty: 'Rien pour le moment. Ce que vous cochez dans les courses arrive ici.', check: 'Encore là ?', soon: 'À manger vite', fridge: 'Frigo', freezer: 'Congélateur', pantry: 'Placard',
+    checkHelp: "Ces dates sont passées. En cas de doute, surtout pour la viande, le poisson et les restes, ne mangez pas.", about: 'à manger vers le {date}', before: "jusqu'au {date}", passed: 'date dépassée : {date}', until: "Jusqu'au", place: 'Où ?',
+    finished: 'Fini', stillGood: 'Encore bon', gone: '{name} : retiré.', buyAgain: 'Mettre sur la liste', undo: 'Annuler', thawed: 'Décongelé : ne pas recongeler.', ideas: 'Pour les utiliser', uses: 'Avec {foods}', urgent: '{n} chose à manger vite ou à vérifier | {n} choses à manger vite ou à vérifier',
+  },
+  cooked: {
+    title: "{title} : c'est cuisiné", button: "C'est cuisiné", ask: 'Cuisiné ?', eaten: 'Mangé ?', done: 'Fait', leftovers: 'Portions restantes', fridge: 'Frigo (3 jours)', finished: "Qu'est-ce qui est fini ?", help: 'Miam propose, corrigez si besoin.', left: 'il en reste {amount} environ',
   },
   sync: { offline: 'Hors ligne.', waiting: '{n} changement sera envoyé dès le retour du réseau. | {n} changements seront envoyés dès le retour du réseau.', refused: "Un changement n'a pas pu être enregistré : la recette ou l'adresse n'existe sans doute plus.", loseChanges: "Des changements faits hors ligne n'ont pas encore été envoyés. Se déconnecter les efface. Continuer ?" },
   household: {
@@ -133,7 +141,7 @@ const en: typeof fr = {
     status: 'Places without a state are', save: 'Import {n} place | Import {n} places', done: 'Added: {added}. Already there: {skipped}.',
   },
   amounts: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', cm: 'cm', tbsp: 'tablespoon | tablespoons', tsp: 'teaspoon | teaspoons', piece: 'piece | pieces', slice: 'slice | slices', clove: 'clove | cloves', pinch: 'pinch | pinches', packet: 'packet | packets', can: 'can | cans', jar: 'jar | jars', carton: 'carton | cartons', bottle: 'bottle | bottles', glass: 'glass | glasses', cup: 'cup | cups', bunch: 'bunch | bunches', sprig: 'sprig | sprigs', leaf: 'leaf | leaves', handful: 'handful | handfuls', knob: 'knob | knobs', cube: 'cube | cubes', bar: 'bar | bars', stick: 'stick | sticks', roll: 'roll | rolls', ball: 'ball | balls', head: 'head | heads', ladle: 'ladle | ladles', drizzle: 'drizzle | drizzles', drop: 'drop | drops', capful: 'capful | capfuls', zest: 'zest | zests', oz: 'ounce | ounces', lb: 'pound | pounds' },
-  aisles: { produce: 'Fruit and vegetables', bakery: 'Bakery', meat: 'Meat', fish: 'Fish', dairy: 'Chilled', grocery: 'Groceries', canned: 'Canned food', condiments: 'Oils and condiments', spices: 'Spices', baking: 'Flour, sugar and baking', drinks: 'Drinks', alcohol: 'Wine and spirits', other: 'Other', frozen: 'Frozen', staples: 'You probably have these' },
+  aisles: { produce: 'Fruit and vegetables', bakery: 'Bakery', meat: 'Meat', fish: 'Fish', dairy: 'Chilled', grocery: 'Groceries', canned: 'Canned food', condiments: 'Oils and condiments', spices: 'Spices', baking: 'Flour, sugar and baking', drinks: 'Drinks', alcohol: 'Wine and spirits', other: 'Other', frozen: 'Frozen', home: 'Already at home', staples: 'You probably have these' },
   week: {
     title: 'Week', previous: 'Previous week', next: 'Next week', today: 'today', lunch: 'Lunch', dinner: 'Dinner', meal: 'Meal', add: 'Plan it', remove: 'Remove from the plan', leftoverOf: 'Leftovers: {title}', for: 'for {n}', out: 'eating out',
     kind: { recipe: 'Recipe', place: 'Place', leftover: 'Leftovers', text: 'Other' }, search: { recipe: 'Find a recipe', place: 'Find a place', leftover: 'Leftovers of what?', text: "Ana's house, picnic…" }, write: 'Write “{title}”',
@@ -142,6 +150,14 @@ const en: typeof fr = {
   shopping: {
     title: 'Shopping', add: 'Add to the list', hint: 'Milk, 6 eggs…', empty: 'The list is empty.', allDone: 'Everything is in the basket.', basket: 'In the basket', clear: 'Empty',
     fromPlan: 'Add the ingredients of {n} planned dish | Add the ingredients of {n} planned dishes', plan: 'Ingredients for the plan', until: 'Meals from today until', untick: 'Untick what you already have.', nothing: 'No planned dish to add until that date.', noIngredients: 'No ingredients written: {titles}.', save: 'Add {n} item | Add {n} items',
+  },
+  stock: {
+    title: 'At home', add: 'Add to what is at home', empty: 'Nothing yet. What you tick while shopping lands here.', check: 'Still there?', soon: 'Eat soon', fridge: 'Fridge', freezer: 'Freezer', pantry: 'Cupboard',
+    checkHelp: 'These dates have passed. If in doubt, above all for meat, fish and leftovers, do not eat it.', about: 'eat by about {date}', before: 'until {date}', passed: 'date passed: {date}', until: 'Until', place: 'Where?',
+    finished: 'Finished', stillGood: 'Still good', gone: '{name}: removed.', buyAgain: 'Put on the list', undo: 'Undo', thawed: 'Thawed: do not freeze again.', ideas: 'To use them', uses: 'With {foods}', urgent: '{n} thing to eat soon or check | {n} things to eat soon or check',
+  },
+  cooked: {
+    title: '{title}: cooked', button: 'Cooked it', ask: 'Cooked?', eaten: 'Eaten?', done: 'Done', leftovers: 'Portions left', fridge: 'Fridge (3 days)', finished: 'What is finished?', help: 'Miam suggests, correct it if needed.', left: 'about {amount} left',
   },
   sync: { offline: 'Offline.', waiting: '{n} change will be sent when the network is back. | {n} changes will be sent when the network is back.', refused: 'One change could not be saved: the recipe or place is probably gone.', loseChanges: 'Changes made offline have not been sent yet. Signing out erases them. Continue?' },
   household: {

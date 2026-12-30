@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
     <div v-if="recipe?.steps.length" class="cook-move">
       <button class="quiet" :disabled="step === 0" @click="go(step - 1)">{{ $t('cook.previous') }}</button>
       <button v-if="step < last" @click="go(step + 1)">{{ $t('cook.next') }}</button>
-      <RouterLink v-else class="button" :to="path">{{ $t('cook.finish') }}</RouterLink>
+      <RouterLink v-else class="button" :to="{ path: `${path}/cooked`, query: { x: factor } }">{{ $t('cook.finish') }}</RouterLink>
     </div>
   </div>
 </template>

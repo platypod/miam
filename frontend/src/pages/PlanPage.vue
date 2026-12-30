@@ -21,7 +21,7 @@ const kind = ref<Kind>('recipe')
 const search = ref('')
 const recipes = ref<RecipeSummary[]>([])
 const places = ref<PlaceSummary[]>([])
-interface Choice { id?: string; title: string; servings?: number | null }
+interface Choice { id?: string; stock?: string; portions?: number | null; title: string; servings?: number | null }
 const chosen = ref<Choice | null>(null)
 
 const entry = computed(() => week.value?.entries.find((e) => e.id === id))
@@ -51,7 +51,11 @@ const found = computed<Choice[]>(() => {
   const match = (...texts: string[]) => { const text = plain(texts.join(' ')); return words.every((w) => text.includes(w)) }
   return kind.value === 'place'
     ? places.value.filter((p) => match(p.name, p.address, ...p.tags)).map((p) => ({ id: p.id, title: p.name }))
-    : recipes.value.filter((r) => match(r.title, ...r.tags, ...r.foods))
+    : [
+        // What is really left comes first.
+        ...(kind.value === 'leftover' ? (week.value?.stock ?? []).filter((s) => s.leftover && match(s.name)).map((s) => ({ stock: s.id, id: s.recipe_id ?? undefined, title: s.name, portions: s.portions })) : []),
+        ...recipes.value.filter((r) => match(r.title, ...r.tags, ...r.foods)),
+      ]
 })
 const canWrite = computed(() => (kind.value === 'text' || kind.value === 'leftover') && !!search.value.trim())
 
@@ -59,7 +63,7 @@ function add(c: Choice) {
   const servings = form.servings ?? c.servings
   change({
     type: 'plan.add', entry: newId(), day: form.day, meal: form.meal, kind: kind.value, title: c.title,
-    ...(c.id ? (kind.value === 'place' ? { place_id: c.id } : { recipe_id: c.id }) : {}), ...(kind.value === 'recipe' && servings ? { servings } : {}),
+    ...(c.id ? (kind.value === 'place' ? { place_id: c.id } : { recipe_id: c.id }) : {}), ...(c.stock ? { stock: c.stock } : {}), ...(kind.value === 'recipe' && servings ? { servings } : {}),
   })
   leave()
 }
@@ -108,7 +112,7 @@ const leave = () => router.replace({ path: '/week', query: { from: form.day } })
       <button v-if="canWrite" class="quiet">{{ $t('week.write', { title: search.trim() }) }}</button>
     </form>
     <ul v-if="found.length" class="list" style="margin-top: 12px">
-      <li v-for="c in found" :key="c.id" class="link"><button class="line" @click="add(c)"><span>{{ c.title }}</span><span v-if="c.servings && kind === 'recipe'" class="soft">{{ $t('week.for', { n: c.servings }) }}</span></button></li>
+      <li v-for="c in found" :key="c.stock ?? c.id" class="link"><button class="line" @click="add(c)"><span>{{ c.title }}</span><span v-if="c.servings && kind === 'recipe'" class="soft">{{ $t('week.for', { n: c.servings }) }}</span><span v-if="c.stock" class="soft">{{ [$t('stock.title'), c.portions ? $t('week.for', { n: c.portions }) : ''].filter(Boolean).join(' · ') }}</span></button></li>
     </ul>
     <p v-else-if="kind !== 'text'" class="soft">{{ $t(kind === 'place' ? 'places.noMatch' : 'recipes.noMatch') }}</p>
     <p class="soft">{{ $d(asDate(form.day), 'long') }} · {{ $t(`week.${form.meal}`) }}</p>
