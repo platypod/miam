@@ -62,6 +62,7 @@ const drop = () => run(async () => {
   <p><RouterLink to="/recipes">‹ {{ $t('recipes.title') }}</RouterLink></p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="recipe">
+    <img v-if="recipe.photo_id" class="cover" :src="`/api${here(`/photos/${recipe.photo_id}`)}`" alt="" />
     <h1>{{ recipe.title }}</h1>
     <p v-if="recipe.shared_by" class="soft">{{ $t('recipes.sharedBy', { name: recipe.shared_by }) }}</p>
     <p v-if="recipe.source_url"><a :href="recipe.source_url" target="_blank" rel="noopener noreferrer">{{ $t('recipes.open') }}</a></p>

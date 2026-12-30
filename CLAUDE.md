@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 and 2 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 3 are built.
 
 | Layer | Choice |
 |---|---|
@@ -36,8 +36,23 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 and 2 ar
 
 ## Pages downloaded for a user
 
-- Only through `fetch.fetch_page`. It refuses private addresses at connection time, so that a
+- Only through `fetch.py`. It refuses private addresses at connection time, so that a
   link cannot reach the machines around the server.
+
+## Places
+
+- `osm_place` is a copy of public data, replaced every week by `osm.py`. A saved `place` has
+  its own copy of the facts, so it survives a place that leaves OpenStreetMap.
+- **Unknown is not closed.** `open` is true, false or null, and the screens say "unknown".
+- **Visits and dishes are never shared**, even when their place is.
+- A place found by name only is marked `guessed`: people must be able to see it and refuse it.
+- OpenStreetMap's tile rules: credit always visible, a Referer sent, nothing downloaded in
+  advance or kept for offline use.
+
+## Photos
+
+- Always re-encoded by `photos.py`, which also removes the position a phone writes in them.
+- Files live in `DATA_DIR/photos/<household>/`; who may see one is decided by the database.
 
 ## Other conventions
 

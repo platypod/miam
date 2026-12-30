@@ -52,6 +52,7 @@ const because = (r: RecipeSummary) => {
     <ul v-else class="list" style="margin-top: 12px">
       <li v-for="r in found" :key="r.id" class="link">
         <RouterLink :to="`/recipes/${r.id}`">
+          <img v-if="r.photo_id" class="thumb" :src="`/api${here(`/photos/${r.photo_id}`)}`" alt="" loading="lazy" />
           {{ r.title }}
           <span v-if="about(r)" class="soft block">{{ about(r) }}</span>
           <span v-if="search && because(r)" class="soft block">{{ because(r) }}</span>

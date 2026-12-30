@@ -18,6 +18,7 @@ const retry = () => router.go(0)
   </main>
   <nav v-if="session.me && active && !route.meta.open" class="tabs">
     <RouterLink to="/recipes">{{ $t('nav.recipes') }}</RouterLink>
+    <RouterLink to="/places">{{ $t('nav.places') }}</RouterLink>
     <RouterLink to="/household">{{ $t('nav.household') }}</RouterLink>
     <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink>
   </nav>

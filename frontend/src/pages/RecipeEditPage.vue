@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Draft, type Recipe } from '../api'
+import PhotoField from '../PhotoField.vue'
 import { here } from '../session'
 import { useAction } from '../useAction'
 
@@ -13,7 +14,7 @@ const loaded = ref(!id)
 const imported = ref(false)
 const form = reactive({
   title: String(route.query.title ?? ''), source_url: String(route.query.url ?? ''), notes: '', tags: '',
-  servings: '' as number | '', prep_minutes: '' as number | '', cook_minutes: '' as number | '', ingredients: '', steps: '',
+  servings: '' as number | '', prep_minutes: '' as number | '', cook_minutes: '' as number | '', ingredients: '', steps: '', photo_id: null as string | null,
 })
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 
@@ -24,6 +25,7 @@ function fill(r: Draft) {
   form.prep_minutes = r.prep_minutes ?? ''
   form.cook_minutes = r.cook_minutes ?? ''
   form.steps = r.steps.join('\n')
+  form.photo_id = r.photo_id
 }
 
 const load = () => run(async () => {
@@ -47,7 +49,7 @@ const save = () => run(async () => {
   const body = {
     title: form.title, notes: form.notes, source_url: form.source_url.trim() || null,
     servings: number(form.servings), prep_minutes: number(form.prep_minutes), cook_minutes: number(form.cook_minutes),
-    tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean), steps: lines(form.steps), ingredients: lines(form.ingredients),
+    tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean), steps: lines(form.steps), ingredients: lines(form.ingredients), photo_id: form.photo_id,
   }
   if (id) await api('PUT', here(`/recipes/${id}`), body)
   const target = id ?? (await api<{ id: string }>('POST', here('/recipes'), body)).id
@@ -65,6 +67,7 @@ const save = () => run(async () => {
   <p v-else-if="imported" role="status">{{ $t('import.done') }}</p>
   <form v-if="loaded" @submit.prevent="save">
     <label>{{ $t('recipes.recipe') }}<input v-model="form.title" required maxlength="200" /></label>
+    <PhotoField v-model="form.photo_id" />
     <div class="three">
       <label>{{ $t('recipes.servings') }}<input v-model.number="form.servings" type="number" min="1" max="1000" inputmode="numeric" /></label>
       <label>{{ $t('recipes.prep') }}<input v-model.number="form.prep_minutes" type="number" min="0" max="100000" inputmode="numeric" /></label>

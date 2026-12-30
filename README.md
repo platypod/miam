@@ -3,8 +3,8 @@
 What to eat, at home or outside, for several households. Self-hosted, phone first,
 in French and English.
 
-**Status: early development.** Households, sharing and recipes work.
-Eating out, the week's plan and the shopping list come next. The full plan is in
+**Status: early development.** Households, sharing, recipes and places to eat work.
+The week's plan and the shopping list come next. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -31,7 +31,8 @@ Miam refuses to start if the second one could bypass household separation.
 
 - Everything belongs to one household. A person can be in several.
 - **Invite a member**: they see everything in the household.
-- **Link another household**: nothing is visible until you share a recipe with it.
+- **Link another household**: nothing is visible until you share a recipe or a place
+  with it.
   A share is read-only. The other household can keep its own copy, which stays after
   you stop sharing.
 - Administrators manage accounts. They see nothing inside other households.
@@ -45,6 +46,32 @@ Miam refuses to start if the second one could bypass household separation.
   correction is remembered for the household.
 - Change the number of servings, search by title, tag or ingredient, and cook step by step
   with timers and the screen kept on. Leave that page open for a timer to ring.
+
+## Places to eat
+
+- **Discover** what is around you or an address: distance, type, cuisine, diet, open now.
+  When opening hours are unknown, Miam says so.
+- **Save** a place by name, by map link (Google Maps, Apple Maps, OpenStreetMap), from the
+  Share menu, or by tapping the map.
+- **Import** a Google Takeout file or a Mapstr export. You review the list first. Google's
+  lists hold no positions, so those places are found by name: check the town.
+- **Visits** keep the date, who came, each dish with its rating, price and photo. Sharing a
+  place never shows its visits.
+
+Discovery covers **France**. The places come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), through an
+[open export](https://public.opendatasoft.com/explore/dataset/osm-france-food-service/)
+downloaded once a week. Addresses come from the French
+[Géoplateforme](https://geoservices.ign.fr/). No key is needed.
+
+**What leaves your server:** searches for an address, and the position of a place you save,
+go to the Géoplateforme. Map images are loaded by the browser from OpenStreetMap, which
+therefore sees the area you look at. The map server can be changed in `.env`, the
+address service with `GEOCODER_URL`.
+
+## Backups
+
+Save the database **and** the `data` volume, which holds the photos.
 
 ## Develop
 

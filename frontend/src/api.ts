@@ -9,10 +9,20 @@ export interface Ingredient {
   id: string; raw: string; status: 'read' | 'unread' | 'checked' | 'heading'; quantity: number | null; quantity_max: number | null
   unit: string | null; food: string | null; qty_start: number | null; qty_end: number | null
 }
-interface RecipeBase { title: string; source_url: string | null; servings: number | null; prep_minutes: number | null; cook_minutes: number | null }
+interface RecipeBase { title: string; source_url: string | null; servings: number | null; prep_minutes: number | null; cook_minutes: number | null; photo_id: string | null }
 export interface RecipeSummary extends RecipeBase { id: string; tags: string[]; foods: string[]; shared_by: string | null }
 export interface Draft extends RecipeBase { steps: string[] }
 export interface Recipe extends Draft { id: string; notes: string; tags: string[]; ingredients: Ingredient[]; shared_by: string | null }
+export interface MapSettings { tile_url: string; attribution: string }
+export interface Address { label: string; lat: number; lon: number }
+interface PlaceFacts { name: string; osm_id: string | null; lat: number | null; lon: number | null; cuisine: string[]; opening_hours: string }
+export interface Found extends PlaceFacts { osm_id: string; lat: number; lon: number; kind: string; city: string; phone: string; website: string; siret: string; distance: number; open: boolean | null; place_id: string | null }
+export interface PlaceSummary extends PlaceFacts { id: string; address: string; status: 'to_try' | 'visited'; favourite: boolean; rating: number | null; tags: string[]; open: boolean | null; shared_by: string | null; visits: number; last_visit: string | null }
+export interface Dish { name: string; rating: number | null; price: number | null; photo_id: string | null }
+export interface Visit { id: string; visited_on: string; people: string[]; total: number | null; notes: string; dishes: Dish[] }
+export interface PlaceDraft extends PlaceFacts { address: string; phone: string; website: string | null; siret: string; source_url: string | null; place_id: string | null }
+export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][] }[] | null; visits: Visit[] }
+export interface ImportItem extends Omit<PlaceDraft, 'place_id'> { status: 'to_try' | 'visited' | null; favourite: boolean; rating: number | null; tags: string[]; notes: string; city?: string; guessed?: boolean; exists: boolean }
 export interface AdminAccount { id: string; name: string; email: string | null; is_admin: boolean; disabled: boolean; local: boolean }
 
 /** `code` is a key under `errors` in i18n.ts. */
@@ -34,12 +44,14 @@ function throughGate(): void {
 
 export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response
+  // A photo or a form of files goes as it is; anything else is JSON.
+  const raw = body instanceof Blob || body instanceof FormData
   try {
     response = await fetch(`/api${path}`, {
       method,
       redirect: 'manual',
-      headers: { 'X-Miam': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { 'X-Miam': '1', ...(body === undefined || raw ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined || raw ? (body as BodyInit | undefined) : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('offline', 0)
