@@ -5,6 +5,7 @@ tested with queries that "forgot" their WHERE clause.
 """
 
 import uuid
+from datetime import date
 
 import asyncpg
 import pytest
@@ -56,10 +57,15 @@ HOUSEHOLD_ROUTES = {
     ("DELETE", "/api/h/{household_id}/visits/{visit_id}"): None,
     ("POST", "/api/h/{household_id}/photos"): None,
     ("GET", "/api/h/{household_id}/photos/{photo_id}"): None,
+    ("GET", "/api/h/{household_id}/week"): None,
+    ("GET", "/api/h/{household_id}/week/events"): None,
+    ("POST", "/api/h/{household_id}/week/sync"): {"changes": []},
+    ("GET", "/api/h/{household_id}/week/needs"): None,
+    ("POST", "/api/h/{household_id}/week/needs"): {"entries": []},
 }
 
 # Valid for the routes that read them, ignored by the others.
-QUERY = {"lat": 45.7, "lon": 4.8, "q": "table"}
+QUERY = {"lat": 45.7, "lon": 4.8, "q": "table", "start": "2026-01-01"}
 
 # Routes with no household in the URL. Each needs a reason to be here.
 OTHER_ROUTES = {
@@ -101,12 +107,20 @@ async def world(app, provider):
     photo = (await ok(alice.post(f"/api/h/{a}/photos", content=picture())))["id"]
     visit = (await ok(alice.post(f"/api/h/{a}/places/{place}/visits", json={
         "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo}]})))["id"]
+    # Planned and on the shopping list. Never shared, although the recipe is.
+    entry, item = str(uuid.uuid4()), str(uuid.uuid4())
+    await ok(alice.post(f"/api/h/{a}/week/sync", json={"changes": [
+        {"id": str(uuid.uuid4()), "type": "plan.add", "entry": entry, "day": str(date.today()), "meal": "dinner",
+         "kind": "recipe", "recipe_id": recipe},
+        {"id": str(uuid.uuid4()), "type": "item.add", "item": item, "name": "Secret cheese"}]}))
+    await ok(alice.post(f"/api/h/{a}/week/needs", json={"entries": [entry]}))
     await invite(alice, a, "member")
     invitation = (await ok(alice.get(f"/api/h/{a}/invitations")))[0]["id"]
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
                 "place_id": place, "visit_id": visit, "photo_id": photo,
+                "entry_id": entry, "item_id": item,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 
@@ -138,7 +152,9 @@ async def snapshot(owner, w):
     for table, column in [("household", "id"), ("membership", "household_id"), ("recipe", "household_id"),
                           ("invitation", "household_id"), ("household_link", "household_id"),
                           ("share_grant", "from_household_id"), ("place", "household_id"), ("visit", "household_id"),
-                          ("dish", "household_id"), ("photo", "household_id"), ("ingredient", "household_id")]:
+                          ("dish", "household_id"), ("photo", "household_id"), ("ingredient", "household_id"),
+                          ("plan_entry", "household_id"), ("shopping_item", "household_id"),
+                          ("shopping_need", "household_id")]:
         rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
         out[table] = sorted(str(dict(r)) for r in rows)
     return out
@@ -171,6 +187,30 @@ async def test_signed_out_gets_nothing(app, world, route):
     assert response.status_code == 401, response.text
 
 
+async def test_changes_cannot_reach_another_household(world, owner):
+    """The ids of a change are in its body: the test above does not try them."""
+    before, ids, m = await snapshot(owner, world), world["ids"], world["m"]
+    item, entry = {"item": ids["item_id"]}, {"entry": ids["entry_id"], "day": str(date.today()), "meal": "lunch"}
+    changes = [
+        {"type": "item.tick", "done": True, **item}, {"type": "item.name", "name": "Hacked", **item},
+        {"type": "item.delete", **item}, {"type": "item.clear", "items": [ids["item_id"]]},
+        {"type": "plan.edit", "servings": 9, "title": "Hacked", **entry}, {"type": "plan.delete", **entry},
+        {"type": "plan.add", "kind": "recipe", "recipe_id": ids["recipe_id"], **entry, "entry": str(uuid.uuid4())},
+        {"type": "plan.add", "kind": "place", "place_id": ids["place_id"], **entry, "entry": str(uuid.uuid4())},
+    ]
+    state = await ok(world["mallory"].post(f"/api/h/{m}/week/sync", json={
+        "changes": [{"id": str(uuid.uuid4()), **c} for c in changes]}))
+    assert state["entries"] == state["items"] == [] and len(state["refused"]) == 2
+    # Taking the same ids is allowed, and says nothing about Alice's.
+    state = await ok(world["mallory"].post(f"/api/h/{m}/week/sync", json={"changes": [
+        {"id": str(uuid.uuid4()), "type": "item.add", "name": "Mine", **item},
+        {"id": str(uuid.uuid4()), "type": "item.delete", **item}]}))
+    assert state["items"] == state["refused"] == []
+    state = await ok(world["mallory"].post(f"/api/h/{m}/week/needs", json={"entries": [ids["entry_id"]]}))
+    assert state["items"] == []
+    assert await snapshot(owner, world) == before
+
+
 # --------------------------------------------------- barrier 2: PostgreSQL
 
 
@@ -199,7 +239,9 @@ async def test_forgotten_where_clause(world):
                                   ("household_link", "household_id"), ("share_grant", "from_household_id"),
                                   ("place", "household_id"), ("visit", "household_id"), ("dish", "household_id"),
                                   ("photo", "household_id"), ("ingredient", "household_id"),
-                                  ("food_correction", "household_id")]:
+                                  ("food_correction", "household_id"), ("plan_entry", "household_id"),
+                                  ("shopping_item", "household_id"), ("shopping_need", "household_id"),
+                                  ("applied_change", "household_id")]:
                 assert a not in {r[column] for r in await conn.fetch(f"SELECT * FROM {table}")}, table
             assert alice_id not in {r["id"] for r in await conn.fetch("SELECT id FROM account")}
             assert await conn.fetch("SELECT * FROM session") == []
@@ -216,6 +258,10 @@ async def test_cannot_write_into_another_household(world):
         ("INSERT INTO recipe (household_id, title) VALUES ($1, 'x')", a),
         ("INSERT INTO place (household_id, name) VALUES ($1, 'x')", a),
         ("INSERT INTO photo (household_id) VALUES ($1)", a),
+        ("INSERT INTO plan_entry (household_id, id, day, meal, kind, title) "
+         "VALUES ($1, gen_random_uuid(), now(), 'lunch', 'text', 'x')", a),
+        ("INSERT INTO shopping_item (household_id, id, name, manual) VALUES ($1, gen_random_uuid(), 'x', true)", a),
+        ("INSERT INTO applied_change (household_id, id) VALUES ($1, gen_random_uuid())", a),
         ("INSERT INTO osm_place (id, name, search, kind, lat, lon) VALUES ($1::uuid::text, 'x', 'x', 'bar', 1, 1)", a),
         ("INSERT INTO membership (household_id, account_id) VALUES ($1, app_user_id())", a),
         ("INSERT INTO invitation (kind, household_id, token_hash, expires_at) "
@@ -240,7 +286,8 @@ async def test_sign_in_context_cannot_read_content(world):
 
     async with db.system_tx() as conn:
         assert await conn.fetch("SELECT * FROM recipe") == []
-        for table in ("share_grant", "ingredient", "food_correction", "place", "visit", "dish", "photo"):
+        for table in ("share_grant", "ingredient", "food_correction", "place", "visit", "dish", "photo",
+                      "plan_entry", "shopping_item", "shopping_need", "applied_change"):
             assert await conn.fetch(f"SELECT * FROM {table}") == [], table
 
 
