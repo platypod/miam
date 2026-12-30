@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "test": "node --test src/*.test.ts",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview"
   },

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api, type Food, type RecipeSummary } from '../api'
+import type { Food, RecipeSummary } from '../api'
 import { duration, foodName, loadFoods, plain, searchWords } from '../recipe'
 import { active, here } from '../session'
+import { cached } from '../store'
 import { useAction } from '../useAction'
 
 const { error, run } = useAction()
@@ -11,7 +12,7 @@ const foods = ref(new Map<string, Food>())
 const search = ref('')
 const tag = ref('')
 onMounted(() => run(async () => {
-  [recipes.value, foods.value] = await Promise.all([api<RecipeSummary[]>('GET', here('/recipes')), loadFoods()])
+  [recipes.value, foods.value] = await Promise.all([cached<RecipeSummary[]>(here('/recipes')), loadFoods()])
 }))
 
 const tags = computed(() => [...new Set(recipes.value?.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b)))

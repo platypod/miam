@@ -1,7 +1,7 @@
 # miam
 
 What to eat, at home or outside, for several households. The design, with its reasons and
-build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 3 are built.
+build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 4 are built.
 
 | Layer | Choice |
 |---|---|
@@ -49,6 +49,21 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 3 are
 - OpenStreetMap's tile rules: credit always visible, a Referer sent, nothing downloaded in
   advance or kept for offline use.
 
+## Week, shopping list and offline use
+
+- Changes go through `POST /week/sync` as small actions with an id, applied once
+  (`applied_change`). A phone may send them late or twice. Each touches one thing, so that a
+  tick and an edit both survive.
+- `frontend/src/changes.ts` mirrors `_apply` in `src/api/week.py`: change both together. A new
+  kind of change must be harmless when its target is gone.
+- One bad change is refused alone. Never answer with an error for the whole batch: the phone
+  would send it again for ever.
+- Ids made by phones are unique per household only, so the household is part of every key.
+- After committing a change to the week or the list, call `live.changed()`. It says that
+  something changed, never what.
+- What the phone keeps goes through `store.ts`, under the account's id, and is erased at
+  sign-out. Unsent changes are never dropped to make room.
+
 ## Photos
 
 - Always re-encoded by `photos.py`, which also removes the position a phone writes in them.
@@ -64,5 +79,5 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. Steps 1 to 3 are
 - Miam may sit behind an access gate (Authelia in front of every request, on platypod). When
   the gate's login expires, `api.ts` sends the browser through `/api/auth/gate` and back. API
   calls therefore never follow redirects, and every 401 of ours carries a `detail`.
-- Run one process: the sign-in rate limit is in memory.
+- Run one process: the sign-in rate limit and the live updates are in memory.
 - `make check` runs what CI runs.

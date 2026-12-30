@@ -4,11 +4,16 @@ import { active, refresh, session } from './session'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/recipes' },
+    { path: '/', redirect: '/week' },
     { path: '/login', component: () => import('./pages/LoginPage.vue'), meta: { open: true } },
     { path: '/join', component: () => import('./pages/JoinPage.vue'), meta: { open: true } },
     { path: '/welcome', component: () => import('./pages/WelcomePage.vue'), meta: { alone: true } },
     { path: '/share', component: () => import('./pages/SharePage.vue') },
+    { path: '/week', component: () => import('./pages/WeekPage.vue') },
+    { path: '/week/add', component: () => import('./pages/PlanPage.vue') },
+    { path: '/week/:id', component: () => import('./pages/PlanPage.vue') },
+    { path: '/shopping', component: () => import('./pages/ShoppingPage.vue') },
+    { path: '/shopping/plan', component: () => import('./pages/ShoppingPlanPage.vue') },
     { path: '/recipes', component: () => import('./pages/RecipesPage.vue') },
     { path: '/recipes/new', component: () => import('./pages/RecipeEditPage.vue') },
     { path: '/recipes/:id', component: () => import('./pages/RecipePage.vue') },

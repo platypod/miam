@@ -29,8 +29,8 @@ db:  ## Start the development PostgreSQL (port 55432)
 test: db  ## Run the tests
 	.venv/bin/pytest -q
 
-ui:  ## Check types and build the frontend
-	cd frontend && npm run build
+ui:  ## Check, test and build the frontend
+	cd frontend && npm test && npm run build
 
 check: test ui  ## Everything CI checks
 

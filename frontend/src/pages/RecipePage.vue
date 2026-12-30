@@ -2,19 +2,22 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type Food, type Ingredient, type Linked, type Recipe } from '../api'
+import { api, ApiError, type Food, type Ingredient, type Linked, type Recipe } from '../api'
 import IngredientFix from '../IngredientFix.vue'
 import { duration, formatNumber, loadFoods, scaled } from '../recipe'
 import { active, here } from '../session'
+import { cached } from '../store'
 import { useAction } from '../useAction'
 
 const { t } = useI18n()
 const router = useRouter()
-const path = `/recipes/${useRoute().params.id}`
+const route = useRoute()
+const path = `/recipes/${route.params.id}`
 const { busy, error, run } = useAction()
 const recipe = ref<Recipe | null>(null)
 const links = ref<Linked[]>([])
 const shares = ref<string[]>([])
+const sharing = ref(false)
 const foods = ref(new Map<string, Food>())
 const fixing = ref('')
 
@@ -31,15 +34,25 @@ async function fixed() {
 }
 
 async function load() {
-  recipe.value = await api<Recipe>('GET', here(path))
+  recipe.value = await cached<Recipe>(here(path))
   if (!recipe.value.shared_by) {
-    links.value = await api<Linked[]>('GET', here('/links'))
-    shares.value = await api<string[]>('GET', here(`${path}/shares`))
+    try {
+      links.value = await api<Linked[]>('GET', here('/links'))
+      shares.value = await api<string[]>('GET', here(`${path}/shares`))
+      sharing.value = true
+    } catch (e) {
+      // Offline, the recipe is what matters.
+      if (!(e instanceof ApiError) || e.code !== 'offline') throw e
+      sharing.value = false
+    }
   }
 }
 onMounted(() => run(async () => {
-  await load()
-  wanted.value = recipe.value?.servings ?? 1
+  await load().finally(() => {
+    // Planned for more or fewer people than the recipe says.
+    const planned = Number(route.query.for)
+    wanted.value = recipe.value?.servings ? (planned >= 1 ? planned : recipe.value.servings) : 1
+  })
   if (!recipe.value?.shared_by) foods.value = await loadFoods()
 }))
 
@@ -73,6 +86,8 @@ const drop = () => run(async () => {
     </p>
     <p v-if="recipe.tags.length" class="soft">{{ recipe.tags.join(' · ') }}</p>
     <RouterLink v-if="recipe.steps.length" class="button" style="margin: 8px 0" :to="{ path: `${path}/cook`, query: factor === 1 ? {} : { x: factor } }">{{ $t('recipes.cook') }}</RouterLink>
+
+    <RouterLink class="button quiet" style="margin: 8px 0 8px 8px" :to="{ path: '/week/add', query: { recipe: recipe.id, for: recipe.servings ? wanted : undefined } }">{{ $t('week.add') }}</RouterLink>
 
     <template v-if="recipe.ingredients.length">
       <div class="head" style="margin: 20px 0 8px">
@@ -110,9 +125,9 @@ const drop = () => run(async () => {
         <RouterLink class="button quiet" :to="`${path}/edit`">{{ $t('recipes.edit') }}</RouterLink>
         <button class="danger" :disabled="busy" @click="remove">{{ $t('common.delete') }}</button>
       </div>
-      <h2>{{ $t('recipes.share') }}</h2>
-      <p v-if="!links.length" class="soft">{{ $t('recipes.shareNone') }}</p>
-      <ul v-else class="list">
+      <h2 v-if="sharing">{{ $t('recipes.share') }}</h2>
+      <p v-if="sharing && !links.length" class="soft">{{ $t('recipes.shareNone') }}</p>
+      <ul v-else-if="sharing" class="list">
         <li v-for="h in links" :key="h.id">
           <label :for="h.id" style="color: var(--ink)">{{ h.name }}</label>
           <input :id="h.id" type="checkbox" :checked="shares.includes(h.id)" :disabled="busy" @change="toggle(h.id)" />

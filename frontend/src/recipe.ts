@@ -1,5 +1,6 @@
-import { api, type Food, type Ingredient } from './api'
+import type { Food, Ingredient } from './api'
 import { i18n } from './i18n'
+import { cached } from './store'
 
 const METRIC = ['mg', 'g', 'kg', 'ml', 'cl', 'dl', 'l', 'cm']
 const FRACTIONS: [number, string][] = [[0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾']]
@@ -40,7 +41,7 @@ export const searchWords = (text: string) => plain(text).split(/[^\p{L}\d]+/u).f
 
 let foods: Promise<Map<string, Food>> | undefined
 export function loadFoods(): Promise<Map<string, Food>> {
-  foods ??= api<Food[]>('GET', '/foods').then((list) => new Map(list.map((f) => [f.id, f])))
+  foods ??= cached<Food[]>('/foods').then((list) => new Map(list.map((f) => [f.id, f])))
   foods.catch(() => { foods = undefined })
   return foods
 }

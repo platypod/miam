@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { api, ApiError, type Household, type Me } from './api'
 import { i18n, setLanguage } from './i18n'
+import { eraseStore, openStore } from './store'
 
 const ACTIVE = 'miam.household'
 
@@ -14,17 +15,44 @@ export function switchTo(id: string) {
   localStorage.setItem(ACTIVE, id)
 }
 
-export async function refresh() {
+// Lets the app open without a network. Only names: the cookie alone gives access.
+const COPY = 'miam.session'
+interface Copy { me: Me; households: Household[] }
+
+function use({ me, households }: Copy) {
+  Object.assign(session, { me, households, ready: true })
+  openStore(me.id)
+  setLanguage(me.language)
+}
+
+async function ask() {
   try {
-    session.me = await api<Me>('GET', '/me')
-    session.households = await api<Household[]>('GET', '/households')
-    setLanguage(session.me.language)
+    const [me, households] = await Promise.all([api<Me>('GET', '/me', undefined, 20_000), api<Household[]>('GET', '/households', undefined, 20_000)])
+    use({ me, households })
+    localStorage.setItem(COPY, JSON.stringify({ me, households }))
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error
-    session.me = null
-    session.households = []
+    localStorage.removeItem(COPY)
+    if (session.ready && session.me) return toLogin() // the copy was on screen already
+    Object.assign(session, { me: null, households: [], ready: true })
   }
-  session.ready = true
+}
+
+/** The server decides. When it is out of reach or slow, the last copy opens the app meanwhile. */
+export async function refresh() {
+  let copy: Copy | null = null
+  try { copy = JSON.parse(localStorage.getItem(COPY) ?? 'null') } catch { /* unreadable: as if absent */ }
+  const answer = ask()
+  if (!copy || session.ready) return answer
+  const slow = new Promise<'slow'>((resolve) => setTimeout(resolve, 2500, 'slow'))
+  const got = await Promise.race([answer.catch((e: unknown) => { if (e instanceof ApiError && e.code === 'offline') return 'slow' as const; throw e }), slow])
+  if (got === 'slow' && !session.ready) use(copy)
+}
+
+/** Leaves nothing of the account on this device. */
+export function forget() {
+  localStorage.removeItem(COPY)
+  eraseStore()
 }
 
 /** A real page load, so nothing of the account stays in memory. */

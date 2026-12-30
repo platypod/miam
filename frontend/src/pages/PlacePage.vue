@@ -71,6 +71,7 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
     <template v-else>
       <div class="actions">
         <RouterLink class="button" :to="`${path}/visit`">{{ $t('visits.add') }}</RouterLink>
+        <RouterLink class="button quiet" :to="{ path: '/week/add', query: { place: place.id } }">{{ $t('week.add') }}</RouterLink>
         <RouterLink class="button quiet" :to="`${path}/edit`">{{ $t(place.lat === null ? 'places.locate' : 'recipes.edit') }}</RouterLink>
         <button class="danger" :disabled="busy" @click="remove">{{ $t('common.delete') }}</button>
       </div>

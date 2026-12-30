@@ -5,8 +5,9 @@ import { api, type AdminAccount, type AuthConfig, type Me } from '../api'
 import type { Language } from '../i18n'
 import { setLanguage } from '../i18n'
 import InviteLink from '../InviteLink.vue'
-import { session, toLogin } from '../session'
+import { active, forget, session, toLogin } from '../session'
 import { useAction } from '../useAction'
+import { unsent } from '../week'
 
 const { t } = useI18n()
 const { busy, error, run } = useAction()
@@ -37,7 +38,10 @@ const changePassword = () => run(async () => {
   Object.assign(password, { current: '', new: '' })
   done.value = 'password'
 })
-const logout = () => run(async () => { await api('POST', '/auth/logout'); toLogin() })
+const logout = () => {
+  if (unsent() && !confirm(t('sync.loseChanges'))) return
+  void run(async () => { await api('POST', '/auth/logout'); forget(); toLogin() })
+}
 const invite = () => run(async () => { invitation.value = (await api<{ url: string }>('POST', '/admin/invitations')).url })
 const toggle = (a: AdminAccount) => run(async () => { await api('PATCH', `/admin/accounts/${a.id}`, { disabled: !a.disabled }); await loadAccounts() })
 const resetPassword = (a: AdminAccount) => {
@@ -48,6 +52,7 @@ const resetPassword = (a: AdminAccount) => {
 </script>
 
 <template>
+  <p v-if="active"><RouterLink to="/household">‹ {{ $t('nav.household') }}</RouterLink></p>
   <h1>{{ $t('settings.title') }}</h1>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 

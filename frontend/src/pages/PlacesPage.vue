@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, type PlaceSummary } from '../api'
+import type { PlaceSummary } from '../api'
 import { cuisineName } from '../cuisines'
 import MapView from '../MapView.vue'
 import { distance, position, showDistance } from '../position'
 import { plain, searchWords } from '../recipe'
 import { active, here } from '../session'
+import { cached } from '../store'
 import StarRating from '../StarRating.vue'
 import { useAction } from '../useAction'
 
@@ -16,7 +17,7 @@ const places = ref<PlaceSummary[] | null>(null)
 const search = ref('')
 const filter = ref<'' | 'to_try' | 'visited' | 'favourite' | 'open'>('')
 const map = ref(false)
-onMounted(() => run(async () => { places.value = await api<PlaceSummary[]>('GET', here('/places')) }))
+onMounted(() => run(async () => { places.value = await cached<PlaceSummary[]>(here('/places')) }))
 
 const far = (p: PlaceSummary) => (position.at && p.lat !== null ? distance(position.at, { lat: p.lat, lon: p.lon! }) : null)
 const found = computed(() => {

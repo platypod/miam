@@ -42,7 +42,7 @@ function throughGate(): void {
   location.assign('/api/auth/gate')
 }
 
-export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+export async function api<T = void>(method: string, path: string, body?: unknown, timeout?: number): Promise<T> {
   let response: Response
   // A photo or a form of files goes as it is; anything else is JSON.
   const raw = body instanceof Blob || body instanceof FormData
@@ -50,6 +50,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
     response = await fetch(`/api${path}`, {
       method,
       redirect: 'manual',
+      signal: timeout ? AbortSignal.timeout(timeout) : undefined,
       headers: { 'X-Miam': '1', ...(body === undefined || raw ? {} : { 'Content-Type': 'application/json' }) },
       body: body === undefined || raw ? (body as BodyInit | undefined) : JSON.stringify(body),
     })
@@ -60,7 +61,9 @@ export async function api<T = void>(method: string, path: string, body?: unknown
     throughGate()
     throw new ApiError('gate', 0)
   }
-  const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
+  const data = response.status === 204 ? undefined : await response.json().catch(() => null)
+  // No server behind the proxy, a connection cut half-way, or a café's Wi-Fi page.
+  if ([502, 503, 504].includes(response.status) || (response.ok && data === null)) throw new ApiError('offline', 0)
   if (!response.ok) {
     if (response.status === 401 && !data?.detail) {
       throughGate()

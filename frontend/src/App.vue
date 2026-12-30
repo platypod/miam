@@ -17,9 +17,10 @@ const retry = () => router.go(0)
     <RouterView v-else :key="`${active?.id}:${route.path}`" />
   </main>
   <nav v-if="session.me && active && !route.meta.open" class="tabs">
+    <RouterLink to="/week">{{ $t('nav.week') }}</RouterLink>
+    <RouterLink to="/shopping">{{ $t('nav.shopping') }}</RouterLink>
     <RouterLink to="/recipes">{{ $t('nav.recipes') }}</RouterLink>
     <RouterLink to="/places">{{ $t('nav.places') }}</RouterLink>
     <RouterLink to="/household">{{ $t('nav.household') }}</RouterLink>
-    <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink>
   </nav>
 </template>

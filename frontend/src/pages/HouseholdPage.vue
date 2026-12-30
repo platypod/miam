@@ -55,6 +55,7 @@ const rename = () => {
       <option v-for="h in session.households" :key="h.id" :value="h.id">{{ h.name }}</option>
     </select>
   </label>
+  <p><RouterLink to="/settings">{{ $t('nav.settings') }} ›</RouterLink></p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <h2>{{ $t('household.members') }}</h2>

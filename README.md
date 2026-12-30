@@ -3,8 +3,8 @@
 What to eat, at home or outside, for several households. Self-hosted, phone first,
 in French and English.
 
-**Status: early development.** Households, sharing, recipes and places to eat work.
-The week's plan and the shopping list come next. The full plan is in
+**Status: early development.** Households, sharing, recipes, places to eat, the week's plan
+and the shopping list work. Stock and suggestions come next. The full plan is in
 [the design](https://github.com/platypod/platypod/blob/main/docs/plans/food-app.md).
 
 ## Run it
@@ -68,6 +68,19 @@ downloaded once a week. Addresses come from the French
 go to the Géoplateforme. Map images are loaded by the browser from OpenStreetMap, which
 therefore sees the area you look at. The map server can be changed in `.env`, the
 address service with `GEOCODER_URL`.
+
+## Week and shopping
+
+- **Plan** recipes, places, leftovers or a few words, for lunch and dinner.
+- **Fill the list from the plan**: amounts are added up, sorted by aisle, and you untick what
+  you already have. Remove a meal or change its servings, and the list follows, except for
+  what is already bought. Weights and volumes add up; "200 g" and "2 jars" stay side by side.
+- **Everyone sees changes at once**, and it all **works without a network**: the week, its
+  recipes and the list. Changes made offline are sent when Miam is open and the network is
+  back. If one person ticks an item while another rewords it, both changes are kept.
+- Neither the plan nor the list can be shared with another household.
+
+Offline use needs HTTPS. Signing out erases what the phone kept.
 
 ## Backups
 

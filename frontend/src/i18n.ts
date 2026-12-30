@@ -1,7 +1,7 @@
 import { createI18n } from 'vue-i18n'
 
 const fr = {
-  nav: { recipes: 'Recettes', places: 'Adresses', household: 'Foyer', settings: 'Réglages' },
+  nav: { week: 'Semaine', shopping: 'Courses', recipes: 'Recettes', places: 'Adresses', household: 'Foyer', settings: 'Réglages' },
   common: { save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', back: 'Retour', name: 'Nom', email: 'E-mail', password: 'Mot de passe', copy: 'Copier le lien', copied: 'Copié', loading: 'Chargement…', retry: 'Réessayer', saved: 'Enregistré' },
   login: {
     tagline: 'Quoi manger, à la maison ou dehors ?', sso: 'Se connecter avec {name}', submit: 'Se connecter',
@@ -46,6 +46,18 @@ const fr = {
     unknown: 'Non reconnues', unknownHelp: "Peut-être pas un restaurant, ou un lieu que nous ne connaissons pas. Cochez celles à garder.", noPosition: 'Position inconnue', known: '{n} adresse déjà enregistrée. | {n} adresses déjà enregistrées.', all: 'Tout cocher', none: 'Tout décocher',
     status: 'Les adresses sans indication sont', save: 'Importer {n} adresse | Importer {n} adresses', done: 'Ajoutées : {added}. Déjà présentes : {skipped}.',
   },
+  amounts: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', cm: 'cm', tbsp: 'cuillère à soupe | cuillères à soupe', tsp: 'cuillère à café | cuillères à café', piece: 'morceau | morceaux', slice: 'tranche | tranches', clove: 'gousse | gousses', pinch: 'pincée | pincées', packet: 'sachet | sachets', can: 'boîte | boîtes', jar: 'pot | pots', carton: 'brique | briques', bottle: 'bouteille | bouteilles', glass: 'verre | verres', cup: 'tasse | tasses', bunch: 'botte | bottes', sprig: 'brin | brins', leaf: 'feuille | feuilles', handful: 'poignée | poignées', knob: 'noix | noix', cube: 'cube | cubes', bar: 'tablette | tablettes', stick: 'bâton | bâtons', roll: 'rouleau | rouleaux', ball: 'boule | boules', head: 'tête | têtes', ladle: 'louche | louches', drizzle: 'filet | filets', drop: 'goutte | gouttes', capful: 'bouchon | bouchons', zest: 'zeste | zestes', oz: 'once | onces', lb: 'livre | livres' },
+  aisles: { produce: 'Fruits et légumes', bakery: 'Boulangerie', meat: 'Viande', fish: 'Poisson', dairy: 'Frais', grocery: 'Épicerie', canned: 'Conserves', condiments: 'Huiles et condiments', spices: 'Épices', baking: 'Farine, sucre et pâtisserie', drinks: 'Boissons', alcohol: 'Vins et alcools', other: 'Autres', frozen: 'Surgelés', staples: 'Vous en avez sûrement' },
+  week: {
+    title: 'Semaine', previous: 'Semaine précédente', next: 'Semaine suivante', today: "aujourd'hui", lunch: 'Midi', dinner: 'Soir', meal: 'Repas', add: 'Mettre au menu', remove: 'Retirer du menu', leftoverOf: 'Restes : {title}', for: 'pour {n}', out: 'dehors',
+    kind: { recipe: 'Recette', place: 'Adresse', leftover: 'Restes', text: 'Autre' }, search: { recipe: 'Chercher une recette', place: 'Chercher une adresse', leftover: 'Restes de quoi ?', text: 'Chez Ana, pique-nique…' }, write: 'Noter « {title} »',
+    listFollows: 'Ses ingrédients sont sur la liste de courses : elle suivra vos changements, sauf pour ce qui est déjà acheté.',
+  },
+  shopping: {
+    title: 'Courses', add: 'Ajouter à la liste', hint: 'Lait, 6 œufs…', empty: 'La liste est vide.', allDone: 'Tout est dans le panier.', basket: 'Dans le panier', clear: 'Vider',
+    fromPlan: "Ajouter les ingrédients de {n} plat prévu | Ajouter les ingrédients de {n} plats prévus", plan: 'Ingrédients du menu', until: "Repas d'aujourd'hui au", untick: 'Décochez ce que vous avez déjà.', nothing: "Aucun plat prévu à ajouter jusqu'à cette date.", noIngredients: 'Sans ingrédients notés : {titles}.', save: 'Ajouter {n} article | Ajouter {n} articles',
+  },
+  sync: { offline: 'Hors ligne.', waiting: '{n} changement sera envoyé dès le retour du réseau. | {n} changements seront envoyés dès le retour du réseau.', refused: "Un changement n'a pas pu être enregistré : la recette ou l'adresse n'existe sans doute plus.", loseChanges: "Des changements faits hors ligne n'ont pas encore été envoyés. Se déconnecter les efface. Continuer ?" },
   household: {
     members: 'Membres', owner: 'Responsable', member: 'Membre', you: 'vous', makeOwner: 'Nommer responsable', makeMember: 'Rendre membre', remove: 'Retirer', leave: 'Quitter ce foyer',
     confirmRemove: 'Retirer {name} du foyer ?', confirmLeave: 'Quitter ce foyer ? Il faudra une nouvelle invitation pour revenir.', inviteMember: 'Inviter quelqu’un', links: 'Foyers reliés',
@@ -75,7 +87,7 @@ import_unreachable: "Impossible d'ouvrir cette page. Vérifiez le lien, ou saisi
 }
 
 const en: typeof fr = {
-  nav: { recipes: 'Recipes', places: 'Places', household: 'Household', settings: 'Settings' },
+  nav: { week: 'Week', shopping: 'Shopping', recipes: 'Recipes', places: 'Places', household: 'Household', settings: 'Settings' },
   common: { save: 'Save', cancel: 'Cancel', delete: 'Delete', back: 'Back', name: 'Name', email: 'Email', password: 'Password', copy: 'Copy link', copied: 'Copied', loading: 'Loading…', retry: 'Try again', saved: 'Saved' },
   login: {
     tagline: 'What to eat, at home or out?', sso: 'Sign in with {name}', submit: 'Sign in',
@@ -120,6 +132,18 @@ const en: typeof fr = {
     unknown: 'Not recognised', unknownHelp: 'Maybe not a restaurant, or a place we do not know. Tick those to keep.', noPosition: 'Position unknown', known: '{n} place already saved. | {n} places already saved.', all: 'Tick all', none: 'Untick all',
     status: 'Places without a state are', save: 'Import {n} place | Import {n} places', done: 'Added: {added}. Already there: {skipped}.',
   },
+  amounts: { g: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', dl: 'dl', l: 'l', cm: 'cm', tbsp: 'tablespoon | tablespoons', tsp: 'teaspoon | teaspoons', piece: 'piece | pieces', slice: 'slice | slices', clove: 'clove | cloves', pinch: 'pinch | pinches', packet: 'packet | packets', can: 'can | cans', jar: 'jar | jars', carton: 'carton | cartons', bottle: 'bottle | bottles', glass: 'glass | glasses', cup: 'cup | cups', bunch: 'bunch | bunches', sprig: 'sprig | sprigs', leaf: 'leaf | leaves', handful: 'handful | handfuls', knob: 'knob | knobs', cube: 'cube | cubes', bar: 'bar | bars', stick: 'stick | sticks', roll: 'roll | rolls', ball: 'ball | balls', head: 'head | heads', ladle: 'ladle | ladles', drizzle: 'drizzle | drizzles', drop: 'drop | drops', capful: 'capful | capfuls', zest: 'zest | zests', oz: 'ounce | ounces', lb: 'pound | pounds' },
+  aisles: { produce: 'Fruit and vegetables', bakery: 'Bakery', meat: 'Meat', fish: 'Fish', dairy: 'Chilled', grocery: 'Groceries', canned: 'Canned food', condiments: 'Oils and condiments', spices: 'Spices', baking: 'Flour, sugar and baking', drinks: 'Drinks', alcohol: 'Wine and spirits', other: 'Other', frozen: 'Frozen', staples: 'You probably have these' },
+  week: {
+    title: 'Week', previous: 'Previous week', next: 'Next week', today: 'today', lunch: 'Lunch', dinner: 'Dinner', meal: 'Meal', add: 'Plan it', remove: 'Remove from the plan', leftoverOf: 'Leftovers: {title}', for: 'for {n}', out: 'eating out',
+    kind: { recipe: 'Recipe', place: 'Place', leftover: 'Leftovers', text: 'Other' }, search: { recipe: 'Find a recipe', place: 'Find a place', leftover: 'Leftovers of what?', text: "Ana's house, picnic…" }, write: 'Write “{title}”',
+    listFollows: 'Its ingredients are on the shopping list, which will follow your changes, except for what is already bought.',
+  },
+  shopping: {
+    title: 'Shopping', add: 'Add to the list', hint: 'Milk, 6 eggs…', empty: 'The list is empty.', allDone: 'Everything is in the basket.', basket: 'In the basket', clear: 'Empty',
+    fromPlan: 'Add the ingredients of {n} planned dish | Add the ingredients of {n} planned dishes', plan: 'Ingredients for the plan', until: 'Meals from today until', untick: 'Untick what you already have.', nothing: 'No planned dish to add until that date.', noIngredients: 'No ingredients written: {titles}.', save: 'Add {n} item | Add {n} items',
+  },
+  sync: { offline: 'Offline.', waiting: '{n} change will be sent when the network is back. | {n} changes will be sent when the network is back.', refused: 'One change could not be saved: the recipe or place is probably gone.', loseChanges: 'Changes made offline have not been sent yet. Signing out erases them. Continue?' },
   household: {
     members: 'Members', owner: 'Owner', member: 'Member', you: 'you', makeOwner: 'Make owner', makeMember: 'Make member', remove: 'Remove', leave: 'Leave this household',
     confirmRemove: 'Remove {name} from the household?', confirmLeave: 'Leave this household? You will need a new invitation to come back.', inviteMember: 'Invite someone', links: 'Linked households',
@@ -149,7 +173,7 @@ import_unreachable: 'Cannot open this page. Check the link, or type the recipe.'
 }
 
 export type Language = 'fr' | 'en'
-const dates = { long: { day: 'numeric', month: 'long', year: 'numeric' }, weekday: { weekday: 'long', day: 'numeric' } } as const
+const dates = { long: { day: 'numeric', month: 'long', year: 'numeric' }, weekday: { weekday: 'long', day: 'numeric' }, short: { day: 'numeric', month: 'short' } } as const
 const numbers = { money: { style: 'currency', currency: 'EUR' } } as const
 export const i18n = createI18n({ legacy: false, locale: navigator.language.startsWith('fr') ? 'fr' : 'en', fallbackLocale: 'en', messages: { fr, en },
   datetimeFormats: { fr: dates, en: dates }, numberFormats: { fr: numbers, en: numbers },

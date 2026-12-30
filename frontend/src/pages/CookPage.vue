@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, type Recipe } from '../api'
+import type { Recipe } from '../api'
 import { duration, durations, scaled } from '../recipe'
 import { here } from '../session'
+import { cached } from '../store'
 import { remaining, start, stop, timers, unlock } from '../timers'
 import { useAction } from '../useAction'
 
@@ -33,7 +34,7 @@ async function stayAwake() {
   } catch { /* not possible on this browser: the screen follows the phone's own setting */ }
 }
 onMounted(() => {
-  run(async () => { recipe.value = await api<Recipe>('GET', here(path)) })
+  run(async () => { recipe.value = await cached<Recipe>(here(path)) })
   void stayAwake()
   document.addEventListener('visibilitychange', stayAwake)
   document.addEventListener('click', unlock, { once: true })
