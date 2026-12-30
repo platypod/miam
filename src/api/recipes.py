@@ -1,5 +1,6 @@
 """Recipes: writing, importing, correcting what the app read, and sharing."""
 
+from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
@@ -10,8 +11,10 @@ from starlette.concurrency import run_in_threadpool
 
 import importer
 import ingredients
+import photos
+from api import sharing
 from api.deps import CurrentAccount, CurrentHousehold, Household, error
-from fetch import FetchError, fetch_page
+from fetch import FetchError, fetch_image, fetch_page
 from security import RateLimit
 
 router = APIRouter(prefix="/api/h/{household_id}/recipes")
@@ -39,6 +42,7 @@ class RecipeBody(BaseModel):
     tags: Annotated[list[Tag], Field(max_length=20)] = []
     steps: Annotated[list[Step], Field(max_length=100)] = []
     ingredients: Annotated[list[RawLine], Field(max_length=200)] = []
+    photo_id: UUID | None = None
 
 
 @food_router.get("")
@@ -49,7 +53,7 @@ async def list_foods(_: CurrentAccount):
 
 # `shared_by` is null for our own recipes, and names the household otherwise.
 SELECT = """
-    SELECT r.id, r.title, r.source_url, r.servings, r.prep_minutes, r.cook_minutes, r.tags,
+    SELECT r.id, r.title, r.source_url, r.servings, r.prep_minutes, r.cook_minutes, r.tags, r.photo_id,
            CASE WHEN r.household_id <> $1 THEN h.name END AS shared_by {more}
     FROM recipe r LEFT JOIN household h ON h.id = r.household_id
 """
@@ -102,16 +106,24 @@ async def _write_lines(conn: asyncpg.Connection, household: Household, recipe_id
 
 def _columns(body: RecipeBody) -> tuple:
     return (body.title, body.notes, body.source_url, body.servings, body.prep_minutes,
-            body.cook_minutes, list(dict.fromkeys(body.tags)), body.steps)
+            body.cook_minutes, list(dict.fromkeys(body.tags)), body.steps, body.photo_id)
+
+
+@asynccontextmanager
+async def own_photo():
+    try:
+        yield
+    except asyncpg.ForeignKeyViolationError:
+        raise error(404, "not_found") from None
 
 
 @router.post("", status_code=201)
 async def create_recipe(body: RecipeBody, household: CurrentHousehold):
-    async with household.tx() as conn:
+    async with own_photo(), household.tx() as conn:
         recipe_id = await conn.fetchval(
             "INSERT INTO recipe (household_id, created_by, title, notes, source_url, servings, "
-            "prep_minutes, cook_minutes, tags, steps) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+            "prep_minutes, cook_minutes, tags, steps, photo_id) "
+            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
             household.id, household.account.id, *_columns(body),
         )
         await _write_lines(conn, household, recipe_id, body.ingredients)
@@ -136,6 +148,14 @@ async def import_recipe(body: ImportBody, household: CurrentHousehold):
     draft = await run_in_threadpool(importer.draft, page, url)
     if not draft:
         raise error(422, "import_no_recipe")
+    draft["photo_id"] = None
+    if image := draft.pop("image"):
+        try:
+            data = await fetch_image(image)
+            async with household.tx() as conn:
+                draft["photo_id"] = await photos.store(conn, household.id, data)
+        except (FetchError, photos.NotAPhoto, OSError):
+            pass  # the recipe matters more than its picture
     return draft
 
 
@@ -153,10 +173,10 @@ async def get_recipe(recipe_id: UUID, household: CurrentHousehold):
 
 @router.put("/{recipe_id}", status_code=204)
 async def update_recipe(recipe_id: UUID, body: RecipeBody, household: CurrentHousehold):
-    async with household.tx() as conn:
+    async with own_photo(), household.tx() as conn:
         done = await conn.fetchval(
             "UPDATE recipe SET title = $3, notes = $4, source_url = $5, servings = $6, prep_minutes = $7, "
-            "cook_minutes = $8, tags = $9, steps = $10, updated_at = now() "
+            "cook_minutes = $8, tags = $9, steps = $10, photo_id = $11, updated_at = now() "
             "WHERE id = $1 AND household_id = $2 RETURNING id",
             recipe_id, household.id, *_columns(body),
         )
@@ -213,12 +233,14 @@ async def delete_recipe(recipe_id: UUID, household: CurrentHousehold):
 async def copy_recipe(recipe_id: UUID, household: CurrentHousehold):
     """Keep our own version of a recipe we can see, independent from the original."""
     async with household.tx() as conn:
+        photo = await conn.fetchval("SELECT photo_id FROM recipe WHERE id = $1", recipe_id)
         new_id = await conn.fetchval(
             "INSERT INTO recipe (household_id, created_by, title, notes, source_url, servings, "
-            "prep_minutes, cook_minutes, tags, steps) "
-            "SELECT $2, $3, title, notes, source_url, servings, prep_minutes, cook_minutes, tags, steps "
+            "prep_minutes, cook_minutes, tags, steps, photo_id) "
+            "SELECT $2, $3, title, notes, source_url, servings, prep_minutes, cook_minutes, tags, steps, $4 "
             "FROM recipe WHERE id = $1 RETURNING id",
             recipe_id, household.id, household.account.id,
+            await photos.copy(conn, photo, household.id) if photo else None,
         )
         if not new_id:
             raise error(404, "not_found")
@@ -237,48 +259,14 @@ async def copy_recipe(recipe_id: UUID, household: CurrentHousehold):
 
 @router.get("/{recipe_id}/shares")
 async def list_shares(recipe_id: UUID, household: CurrentHousehold):
-    """The linked households that can read this recipe of ours."""
-    async with household.tx() as conn:
-        if not await conn.fetchval(
-            "SELECT 1 FROM recipe WHERE id = $1 AND household_id = $2", recipe_id, household.id
-        ):
-            raise error(404, "not_found")
-        rows = await conn.fetch(
-            "SELECT to_household_id FROM share_grant "
-            "WHERE recipe_id = $1 AND from_household_id = $2",
-            recipe_id, household.id,
-        )
-    return [r["to_household_id"] for r in rows]
+    return await sharing.shares("recipe", recipe_id, household)
 
 
 @router.put("/{recipe_id}/shares/{other_id}", status_code=204)
 async def share_recipe(recipe_id: UUID, other_id: UUID, household: CurrentHousehold):
-    try:
-        async with household.tx() as conn:
-            # Checked first: ON CONFLICT would otherwise answer "done" to a household
-            # asking about someone else's existing share.
-            if not await conn.fetchval(
-                "SELECT 1 FROM recipe WHERE id = $1 AND household_id = $2", recipe_id, household.id
-            ):
-                raise error(404, "not_found")
-            await conn.execute(
-                "INSERT INTO share_grant (from_household_id, to_household_id, recipe_id, created_by) "
-                "VALUES ($1, $2, $3, $4) ON CONFLICT (recipe_id, to_household_id) DO NOTHING",
-                household.id, other_id, recipe_id, household.account.id,
-            )
-    except asyncpg.ForeignKeyViolationError:
-        # Not a linked household.
-        raise error(404, "not_found") from None
+    await sharing.share("recipe", recipe_id, other_id, household)
 
 
 @router.delete("/{recipe_id}/shares/{other_id}", status_code=204)
 async def unshare_recipe(recipe_id: UUID, other_id: UUID, household: CurrentHousehold):
-    """Stop sharing our recipe, or drop one shared with us (`other_id` is then us)."""
-    async with household.tx() as conn:
-        done = await conn.fetchval(
-            "DELETE FROM share_grant WHERE recipe_id = $1 AND to_household_id = $2 "
-            "AND $3 IN (from_household_id, to_household_id) RETURNING id",
-            recipe_id, other_id, household.id,
-        )
-    if not done:
-        raise error(404, "not_found")
+    await sharing.unshare("recipe", recipe_id, other_id, household)

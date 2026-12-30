@@ -1,0 +1,456 @@
+"""Eating out: a household's places and visits, and finding new ones."""
+
+import asyncio
+import re
+from datetime import date
+from typing import Annotated, Literal
+from uuid import UUID
+
+import asyncpg
+from fastapi import APIRouter, Query, UploadFile
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+from starlette.concurrency import run_in_threadpool
+
+import geocode
+import hours
+import names
+import osm
+import place_import
+import place_links
+from api import sharing
+from api.deps import CurrentAccount, CurrentHousehold, Household, error
+from api.recipes import Tag, Url, import_limit
+from config import settings
+from fetch import FetchError, fetch_page, follow
+
+router = APIRouter(prefix="/api/h/{household_id}/places")
+visit_router = APIRouter(prefix="/api/h/{household_id}/visits")
+map_router = APIRouter(prefix="/api/map")
+
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+Rating = Annotated[float, Field(ge=0.5, le=5, multiple_of=0.5)]
+Money = Annotated[float, Field(ge=0, le=1_000_000, allow_inf_nan=False)]
+
+
+def text(limit: int, least: int = 0):
+    return Annotated[str, StringConstraints(strip_whitespace=True, min_length=least, max_length=limit)]
+
+
+Name = text(200, 1)
+
+
+@map_router.get("")
+async def map_settings(_: CurrentAccount):
+    return {"tile_url": settings.tile_url, "attribution": settings.tile_attribution}
+
+
+# ---------------------------------------------------------------- our places
+
+
+class PlaceBody(BaseModel):
+    name: Name
+    osm_id: Annotated[str, Field(pattern=r"^(node|way|relation)/\d{1,19}$")] | None = None
+    lat: Latitude | None = None
+    lon: Longitude | None = None
+    address: text(500) = ""
+    cuisine: Annotated[list[Tag], Field(max_length=10)] = []
+    phone: text(100) = ""
+    website: Url | None = None
+    source_url: Url | None = None
+    opening_hours: text(1000) = ""
+    siret: text(20) = ""
+    status: Literal["to_try", "visited"] = "to_try"
+    favourite: bool = False
+    rating: Rating | None = None
+    notes: Annotated[str, Field(max_length=20000)] = ""
+    tags: Annotated[list[Tag], Field(max_length=20)] = []
+
+    @model_validator(mode="after")
+    def whole_position(self):
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("lat and lon go together")
+        return self
+
+
+COLUMNS = ("name", "osm_id", "lat", "lon", "address", "cuisine", "phone", "website", "source_url",
+           "opening_hours", "siret", "status", "favourite", "rating", "notes", "tags")
+INSERT = (f"INSERT INTO place (household_id, created_by, {', '.join(COLUMNS)}) VALUES ($1, $2, "
+          + ", ".join(f"${n}" for n in range(3, 3 + len(COLUMNS))) + ")")
+
+# The weekly refresh brings new hours to a place taken from OpenStreetMap.
+SELECT = """
+    SELECT p.id, p.name, p.osm_id, p.lat, p.lon, p.address, p.cuisine, p.status, p.favourite, p.rating, p.tags,
+           coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours,
+           CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by {more}
+    FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id LEFT JOIN household h ON h.id = p.household_id
+"""
+
+
+def _values(body: PlaceBody) -> tuple:
+    data = body.model_dump()
+    data["tags"], data["cuisine"] = list(dict.fromkeys(body.tags)), list(dict.fromkeys(body.cuisine))
+    return tuple(data[c] for c in COLUMNS)
+
+
+def _with_hours(row) -> dict:
+    out = dict(row)
+    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"])
+    return out
+
+
+@router.get("")
+async def list_places(household: CurrentHousehold):
+    # Visits are never shared: a place shared with us shows none.
+    more = (", (SELECT count(*) FROM visit v WHERE v.place_id = p.id) AS visits"
+            ", (SELECT max(visited_on) FROM visit v WHERE v.place_id = p.id) AS last_visit")
+    async with household.tx() as conn:
+        rows = await conn.fetch(SELECT.format(more=more) + "ORDER BY lower(p.name), p.id", household.id)
+    return [_with_hours(r) for r in rows]
+
+
+@router.post("", status_code=201)
+async def create_place(body: PlaceBody, household: CurrentHousehold):
+    try:
+        async with household.tx() as conn:
+            return {"id": await conn.fetchval(f"{INSERT} RETURNING id", household.id, household.account.id,
+                                              *_values(body))}
+    except asyncpg.UniqueViolationError:
+        raise error(409, "place_exists") from None
+
+
+# ------------------------------------------------------------------ finding
+
+FOUND = f"{osm.FIELDS}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
+
+
+@router.get("/discover")
+async def discover(
+    household: CurrentHousehold, lat: Latitude, lon: Longitude,
+    radius: Annotated[int, Query(ge=100, le=20_000)] = 1500,
+    cuisine: Annotated[str, Query(max_length=40)] = "",
+    kind: Literal["", "restaurant", "fast_food", "cafe", "bar", "ice_cream"] = "",
+    diet: Literal["", "vegetarian", "vegan"] = "",
+    open_now: bool = False,
+):
+    """Food places around a point, nearest first."""
+    kinds = {"": None, "bar": ["bar", "pub", "biergarten"]}.get(kind, [kind])
+    async with household.tx() as conn:
+        rows = await conn.fetch(
+            f"SELECT {FOUND}, {osm.DISTANCE} AS distance FROM osm_place o "
+            f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND ($5 = '' OR $5 = ANY(o.cuisine)) "
+            "AND ($6::text[] IS NULL OR o.kind = ANY($6)) "
+            "AND ($7 = '' OR o.vegan OR ($7 = 'vegetarian' AND o.vegetarian)) "
+            "ORDER BY distance LIMIT $8",
+            lat, lon, float(radius), household.id, cuisine, kinds, diet, 1500 if open_now else 150)
+    found = [_with_hours(r) for r in rows]
+    return [r for r in found if r["open"]][:150] if open_now else found
+
+
+@router.get("/search")
+async def search(
+    household: CurrentHousehold, q: Annotated[str, Query(min_length=2, max_length=200)],
+    lat: Latitude = 46.6, lon: Longitude = 2.5,
+):
+    """Known places by name, nearest first, and addresses. For "add a place"."""
+    words = [w for w in re.split(r"[\s%_\\]+", names.plain(q)) if w]  # no LIKE wildcards
+    if not words:
+        return {"places": [], "addresses": []}
+    # "le petit nice marseille": each word is in the name or the town.
+    async with household.tx() as conn:
+        rows = await conn.fetch(
+            f"SELECT {FOUND}, {osm.DISTANCE} AS distance FROM osm_place o "
+            "WHERE $3::float8 IS NOT NULL AND (SELECT bool_and(o.search LIKE '%' || w || '%' "
+            "  OR lower(o.city) LIKE '%' || w || '%') FROM unnest($5::text[]) w) "
+            "AND EXISTS (SELECT 1 FROM unnest($5::text[]) w WHERE o.search LIKE '%' || w || '%') "
+            "ORDER BY distance LIMIT 20",
+            lat, lon, 0.0, household.id, words)
+    return {"places": [_with_hours(r) for r in rows], "addresses": await geocode.search(q)}
+
+
+async def _known(conn: asyncpg.Connection, osm_id: str, household: Household) -> dict | None:
+    row = await conn.fetchrow(
+        f"SELECT {osm.FIELDS}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $2) AS place_id "
+        "FROM osm_place o WHERE o.id = $1", osm_id, household.id)
+    return dict(row) if row else None
+
+
+class LinkBody(BaseModel):
+    url: Url
+
+
+@router.post("/link")
+async def read_link(body: LinkBody, household: CurrentHousehold):
+    """Turn a map link, or a restaurant's own site, into a draft. Nothing is saved."""
+    key = str(household.account.id)
+    if import_limit.blocked(key):
+        raise error(429, "too_many_imports")
+    import_limit.hit(key)
+    url, found, title = body.url, place_links.parse(body.url), ""
+    try:
+        if place_links.is_map(url):
+            if not found:
+                url = await follow(url, lambda u: bool(place_links.parse(u)))
+                found = place_links.parse(url)
+        else:
+            page, url = await fetch_page(url)
+            title = place_links.page_title(page)
+    except FetchError:
+        raise error(422, "import_unreachable") from None
+
+    async with household.tx() as conn:
+        known = None
+        if "osm_id" in found:
+            known = await _known(conn, found["osm_id"], household)
+        elif "lat" in found and "name" in found:
+            if near := await osm.match(conn, found["name"], found["lat"], found["lon"]):
+                known = await _known(conn, near["osm_id"], household)
+        elif not place_links.is_map(url) and (site := place_links.site(url)):
+            same = await conn.fetch(
+                "SELECT id FROM osm_place WHERE website ~* ('^https?://(www\\.)?' || $1 || '(/|$)') LIMIT 2",
+                site.replace(".", "\\."))
+            if len(same) == 1:  # a chain's site says nothing about which one
+                known = await _known(conn, same[0]["id"], household)
+    draft = {"name": found.get("name") or title, "lat": found.get("lat"), "lon": found.get("lon"), **(known or {})}
+    if not draft["name"] and draft["lat"] is None:
+        raise error(422, "link_no_place")
+    draft["address"] = await geocode.address_at(draft["lat"], draft["lon"]) if draft["lat"] is not None else ""
+    draft["source_url"] = None if known and place_links.is_map(body.url) else body.url
+    return draft
+
+
+@router.get("/address")
+async def address(household: CurrentHousehold, lat: Latitude, lon: Longitude):
+    return {"address": await geocode.address_at(lat, lon)}
+
+
+# ------------------------------------------------------------------ imports
+
+
+@router.post("/import/read")
+async def read_export(files: list[UploadFile], household: CurrentHousehold,
+                      lat: Latitude | None = None, lon: Longitude | None = None):
+    """Read Google or Mapstr files into a list to review. Nothing is saved.
+
+    Google's lists hold no position. A place is then found by its name: when several places
+    in France have it, the nearest to (lat, lon), and only within 50 km.
+    """
+    uploads = [(f.filename or "", await f.read(place_import.MAX_BYTES + 1)) for f in files[:50]]
+    if sum(len(data) for _, data in uploads) > place_import.MAX_BYTES:
+        raise error(413, "file_too_large")
+    try:
+        items = await run_in_threadpool(place_import.read, uploads)
+    except place_import.Unreadable:
+        raise error(422, "import_file_unreadable") from None
+    if not items:
+        raise error(422, "import_file_empty")
+
+    # An address without a position: Mapstr's CSV alone.
+    limit = asyncio.Semaphore(8)
+
+    async def locate(item):
+        async with limit:
+            found = await geocode.search(item["address"], 1)
+        if found and found[0]["score"] >= 0.6:
+            item["lat"], item["lon"] = found[0]["lat"], found[0]["lon"]
+    await asyncio.gather(*(locate(i) for i in [i for i in items if i["lat"] is None and i["address"]][:500]))
+
+    async with household.tx() as conn:
+        by_name: dict[str, list] = {}
+        missing = [names.plain(i["name"]) for i in items if i["lat"] is None]
+        for row in await conn.fetch(
+            f"SELECT {osm.FIELDS}, o.search, CASE WHEN $1::float8 IS NOT NULL THEN {osm.DISTANCE} END AS distance "
+            "FROM osm_place o WHERE o.search = ANY($3) ORDER BY distance", lat, lon, missing):
+            by_name.setdefault(row["search"], []).append(row)
+        for item in items:
+            known = None
+            if item["lat"] is not None:
+                known = await osm.match(conn, item["name"], item["lat"], item["lon"])
+            elif same := by_name.get(names.plain(item["name"])):
+                near = same[0]["distance"] is not None and same[0]["distance"] <= 50_000
+                known = dict(same[0]) if near or len(same) == 1 else None
+                if known:
+                    item["guessed"] = True  # by name alone: the person must look at it
+            if known:
+                item.update({k: known[k] for k in ("osm_id", "lat", "lon", "cuisine", "phone", "opening_hours",
+                                                   "siret", "city")}, website=known["website"] or None)
+            item["exists"] = await _already_here(conn, household, item)
+    return items
+
+
+async def _already_here(conn: asyncpg.Connection, household: Household, p: dict) -> bool:
+    """So importing the same file twice adds nothing."""
+    if p.get("osm_id") and await conn.fetchval(
+        "SELECT 1 FROM place WHERE household_id = $1 AND osm_id = $2", household.id, p["osm_id"]):
+        return True
+    return bool(await conn.fetchval(
+        "SELECT 1 FROM place WHERE household_id = $1 AND lower(name) = lower($2) AND "
+        "(source_url = $3 OR (lat IS NULL AND $4::float8 IS NULL) OR "
+        " (abs(lat - $4) < 0.002 AND abs(lon - $5) < 0.003)) LIMIT 1",
+        household.id, p["name"], p.get("source_url"), p.get("lat"), p.get("lon")))
+
+
+class ImportPlaces(BaseModel):
+    places: Annotated[list[PlaceBody], Field(min_length=1, max_length=place_import.MAX_PLACES)]
+
+
+@router.post("/import", status_code=201)
+async def import_places(body: ImportPlaces, household: CurrentHousehold):
+    added = 0
+    async with household.tx() as conn:
+        for place in body.places:
+            if await _already_here(conn, household, place.model_dump()):
+                continue
+            added += await conn.fetchval(
+                f"WITH made AS ({INSERT} ON CONFLICT DO NOTHING RETURNING 1) SELECT count(*) FROM made",
+                household.id, household.account.id, *_values(place))
+    return {"added": added, "skipped": len(body.places) - added}
+
+
+# ---------------------------------------------------------------- one place
+
+
+@router.get("/{place_id}")
+async def get_place(place_id: UUID, household: CurrentHousehold):
+    async with household.tx() as conn:
+        row = await conn.fetchrow(
+            SELECT.format(more=", p.notes, p.phone, p.website, p.source_url, p.siret") + "WHERE p.id = $2",
+            household.id, place_id)
+        if not row:
+            raise error(404, "not_found")
+        visits = await conn.fetch(
+            "SELECT id, visited_on, people, total::float8, notes FROM visit WHERE place_id = $1 "
+            "ORDER BY visited_on DESC, id", place_id)
+        dishes = await conn.fetch(
+            "SELECT visit_id, name, rating, price::float8, photo_id FROM dish WHERE visit_id = ANY($1) "
+            "ORDER BY position", [v["id"] for v in visits])
+    out = _with_hours(row)
+    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"])
+    out["visits"] = [
+        {**dict(v), "dishes": [{k: d[k] for k in ("name", "rating", "price", "photo_id")}
+                               for d in dishes if d["visit_id"] == v["id"]]}
+        for v in visits]
+    return out
+
+
+@router.put("/{place_id}", status_code=204)
+async def update_place(place_id: UUID, body: PlaceBody, household: CurrentHousehold):
+    sets = ", ".join(f"{c} = ${n}" for n, c in enumerate(COLUMNS, 3))
+    try:
+        async with household.tx() as conn:
+            done = await conn.fetchval(
+                f"UPDATE place SET {sets}, updated_at = now() WHERE id = $1 AND household_id = $2 RETURNING id",
+                place_id, household.id, *_values(body))
+    except asyncpg.UniqueViolationError:
+        raise error(409, "place_exists") from None
+    if not done:
+        raise error(404, "not_found")
+
+
+@router.delete("/{place_id}", status_code=204)
+async def delete_place(place_id: UUID, household: CurrentHousehold):
+    async with household.tx() as conn:
+        done = await conn.fetchval("DELETE FROM place WHERE id = $1 AND household_id = $2 RETURNING id",
+                                   place_id, household.id)
+    if not done:
+        raise error(404, "not_found")
+
+
+@router.post("/{place_id}/copy", status_code=201)
+async def copy_place(place_id: UUID, household: CurrentHousehold):
+    """Keep our own version of a place we can see. The other household's opinion stays theirs."""
+    facts = "osm_id, name, lat, lon, address, cuisine, phone, website, opening_hours, siret"
+    try:
+        async with household.tx() as conn:
+            new_id = await conn.fetchval(
+                f"INSERT INTO place (household_id, created_by, {facts}) SELECT $2, $3, {facts} "
+                "FROM place WHERE id = $1 RETURNING id", place_id, household.id, household.account.id)
+    except asyncpg.UniqueViolationError:
+        raise error(409, "place_exists") from None
+    if not new_id:
+        raise error(404, "not_found")
+    return {"id": new_id}
+
+
+@router.get("/{place_id}/shares")
+async def list_place_shares(place_id: UUID, household: CurrentHousehold):
+    return await sharing.shares("place", place_id, household)
+
+
+@router.put("/{place_id}/shares/{other_id}", status_code=204)
+async def share_place(place_id: UUID, other_id: UUID, household: CurrentHousehold):
+    await sharing.share("place", place_id, other_id, household)
+
+
+@router.delete("/{place_id}/shares/{other_id}", status_code=204)
+async def unshare_place(place_id: UUID, other_id: UUID, household: CurrentHousehold):
+    await sharing.unshare("place", place_id, other_id, household)
+
+
+# ------------------------------------------------------------------- visits
+
+
+class Dish(BaseModel):
+    name: Name
+    rating: Rating | None = None
+    price: Money | None = None
+    photo_id: UUID | None = None
+
+
+class VisitBody(BaseModel):
+    visited_on: date
+    people: Annotated[list[text(80, 1)], Field(max_length=50)] = []
+    total: Money | None = None
+    notes: Annotated[str, Field(max_length=5000)] = ""
+    dishes: Annotated[list[Dish], Field(max_length=50)] = []
+
+
+async def _write_dishes(conn: asyncpg.Connection, visit_id: UUID, body: VisitBody, household: Household) -> None:
+    await conn.execute("DELETE FROM dish WHERE visit_id = $1 AND household_id = $2", visit_id, household.id)
+    await conn.executemany(
+        "INSERT INTO dish (household_id, visit_id, position, name, rating, price, photo_id) "
+        "VALUES ($1, $2, $3, $4, $5, $6::float8, $7)",
+        [(household.id, visit_id, n, d.name, d.rating, d.price, d.photo_id) for n, d in enumerate(body.dishes)])
+
+
+@router.post("/{place_id}/visits", status_code=201)
+async def add_visit(place_id: UUID, body: VisitBody, household: CurrentHousehold):
+    try:
+        async with household.tx() as conn:
+            done = await conn.fetchval(
+                "UPDATE place SET status = 'visited' WHERE id = $1 AND household_id = $2 RETURNING id",
+                place_id, household.id)
+            if not done:
+                raise error(404, "not_found")
+            visit_id = await conn.fetchval(
+                "INSERT INTO visit (household_id, place_id, visited_on, people, total, notes) "
+                "VALUES ($1, $2, $3, $4, $5::float8, $6) RETURNING id",
+                household.id, place_id, body.visited_on, body.people, body.total, body.notes)
+            await _write_dishes(conn, visit_id, body, household)
+    except asyncpg.ForeignKeyViolationError:
+        raise error(404, "not_found") from None  # a photo that is not ours
+    return {"id": visit_id}
+
+
+@visit_router.put("/{visit_id}", status_code=204)
+async def update_visit(visit_id: UUID, body: VisitBody, household: CurrentHousehold):
+    try:
+        async with household.tx() as conn:
+            done = await conn.fetchval(
+                "UPDATE visit SET visited_on = $3, people = $4, total = $5::float8, notes = $6 "
+                "WHERE id = $1 AND household_id = $2 RETURNING id",
+                visit_id, household.id, body.visited_on, body.people, body.total, body.notes)
+            if not done:
+                raise error(404, "not_found")
+            await _write_dishes(conn, visit_id, body, household)
+    except asyncpg.ForeignKeyViolationError:
+        raise error(404, "not_found") from None
+
+
+@visit_router.delete("/{visit_id}", status_code=204)
+async def delete_visit(visit_id: UUID, household: CurrentHousehold):
+    async with household.tx() as conn:
+        done = await conn.fetchval("DELETE FROM visit WHERE id = $1 AND household_id = $2 RETURNING id",
+                                   visit_id, household.id)
+    if not done:
+        raise error(404, "not_found")

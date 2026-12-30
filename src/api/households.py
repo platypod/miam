@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, StringConstraints
 
 import db
+import photos
 from api.deps import CurrentAccount, CurrentHousehold, OwnedHousehold, error
 from config import settings
 from security import new_token, token_hash
@@ -76,6 +77,7 @@ async def rename_household(body: HouseholdBody, household: OwnedHousehold):
 async def delete_household(household: OwnedHousehold):
     async with household.tx() as conn:
         await conn.execute("DELETE FROM household WHERE id = $1", household.id)
+    photos.forget(household.id)
 
 
 # ----------------------------------------------------------------- members

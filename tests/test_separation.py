@@ -10,7 +10,7 @@ import asyncpg
 import pytest
 from fastapi.routing import APIRoute
 
-from helpers import invite, link, new_household, new_recipe, ok, sign_in
+from helpers import invite, link, new_household, new_recipe, ok, picture, sign_in
 
 # Every route working inside a household, with a valid body. A new route fails
 # test_every_route_is_covered until it is listed here, and is then attacked below.
@@ -36,7 +36,30 @@ HOUSEHOLD_ROUTES = {
     ("GET", "/api/h/{household_id}/recipes/{recipe_id}/shares"): None,
     ("PUT", "/api/h/{household_id}/recipes/{recipe_id}/shares/{other_id}"): None,
     ("DELETE", "/api/h/{household_id}/recipes/{recipe_id}/shares/{other_id}"): None,
+    ("GET", "/api/h/{household_id}/places"): None,
+    ("POST", "/api/h/{household_id}/places"): {"name": "Hacked"},
+    ("GET", "/api/h/{household_id}/places/discover"): None,
+    ("GET", "/api/h/{household_id}/places/search"): None,
+    ("GET", "/api/h/{household_id}/places/address"): None,
+    ("POST", "/api/h/{household_id}/places/link"): {"url": "https://www.openstreetmap.org/node/1"},
+    ("POST", "/api/h/{household_id}/places/import/read"): None,
+    ("POST", "/api/h/{household_id}/places/import"): {"places": [{"name": "Hacked"}]},
+    ("GET", "/api/h/{household_id}/places/{place_id}"): None,
+    ("PUT", "/api/h/{household_id}/places/{place_id}"): {"name": "Hacked"},
+    ("DELETE", "/api/h/{household_id}/places/{place_id}"): None,
+    ("POST", "/api/h/{household_id}/places/{place_id}/copy"): None,
+    ("GET", "/api/h/{household_id}/places/{place_id}/shares"): None,
+    ("PUT", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
+    ("DELETE", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
+    ("POST", "/api/h/{household_id}/places/{place_id}/visits"): {"visited_on": "2026-01-01"},
+    ("PUT", "/api/h/{household_id}/visits/{visit_id}"): {"visited_on": "2026-01-01"},
+    ("DELETE", "/api/h/{household_id}/visits/{visit_id}"): None,
+    ("POST", "/api/h/{household_id}/photos"): None,
+    ("GET", "/api/h/{household_id}/photos/{photo_id}"): None,
 }
+
+# Valid for the routes that read them, ignored by the others.
+QUERY = {"lat": 45.7, "lon": 4.8, "q": "table"}
 
 # Routes with no household in the URL. Each needs a reason to be here.
 OTHER_ROUTES = {
@@ -51,7 +74,7 @@ OTHER_ROUTES = {
     ("GET", "/api/me"), ("PATCH", "/api/me"), ("POST", "/api/me/password"),
     ("GET", "/api/households"), ("POST", "/api/households"),
     # Reference data, common to everyone
-    ("GET", "/api/foods"),
+    ("GET", "/api/foods"), ("GET", "/api/map"),
     # Administrators only; accounts, never household content
     ("GET", "/api/admin/accounts"), ("PATCH", "/api/admin/accounts/{account_id}"),
     ("POST", "/api/admin/accounts/{account_id}/reset-password"), ("POST", "/api/admin/invitations"),
@@ -72,11 +95,18 @@ async def world(app, provider):
     recipe = await new_recipe(alice, a, "Secret stew", notes="private", ingredients=["2 oignons"])
     lines = (await ok(alice.get(f"/api/h/{a}/recipes/{recipe}")))["ingredients"]
     await ok(alice.put(f"/api/h/{a}/recipes/{recipe}/shares/{f}"))
+    # A place shared with Friend, so that its share is there to attack; its visit is not shared.
+    place = (await ok(alice.post(f"/api/h/{a}/places", json={"name": "Secret table", "lat": 45.7, "lon": 4.8})))["id"]
+    await ok(alice.put(f"/api/h/{a}/places/{place}/shares/{f}"))
+    photo = (await ok(alice.post(f"/api/h/{a}/photos", content=picture())))["id"]
+    visit = (await ok(alice.post(f"/api/h/{a}/places/{place}/visits", json={
+        "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo}]})))["id"]
     await invite(alice, a, "member")
     invitation = (await ok(alice.get(f"/api/h/{a}/invitations")))[0]["id"]
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
+                "place_id": place, "visit_id": visit, "photo_id": photo,
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 
@@ -107,7 +137,8 @@ async def snapshot(owner, w):
     out = {}
     for table, column in [("household", "id"), ("membership", "household_id"), ("recipe", "household_id"),
                           ("invitation", "household_id"), ("household_link", "household_id"),
-                          ("share_grant", "from_household_id")]:
+                          ("share_grant", "from_household_id"), ("place", "household_id"), ("visit", "household_id"),
+                          ("dish", "household_id"), ("photo", "household_id"), ("ingredient", "household_id")]:
         rows = await owner.fetch(f"SELECT * FROM {table} WHERE {column} = $1", uuid.UUID(w["a"]))
         out[table] = sorted(str(dict(r)) for r in rows)
     return out
@@ -123,7 +154,7 @@ async def test_outsider_gets_nothing(world, owner, route, through):
     before = await snapshot(owner, world)
     household = world["a"] if through == "alices_household" else world["m"]
     url = path.format(household_id=household, **world["ids"])
-    response = await world["mallory"].request(method, url, json=HOUSEHOLD_ROUTES[route])
+    response = await world["mallory"].request(method, url, params=QUERY, json=HOUSEHOLD_ROUTES[route])
     assert response.status_code == 404, response.text
     assert await snapshot(owner, world) == before
 
@@ -136,7 +167,7 @@ async def test_signed_out_gets_nothing(app, world, route):
     body = HOUSEHOLD_ROUTES.get(route) or {"token": "x", "name": "x", "disabled": True,
                                            "current": "x", "new": "0123456789"}
     url = route[1].format(household_id=world["a"], **world["ids"])
-    response = await client(app).request(route[0], url, json=body)
+    response = await client(app).request(route[0], url, params=QUERY, json=body)
     assert response.status_code == 401, response.text
 
 
@@ -165,7 +196,10 @@ async def test_forgotten_where_clause(world):
         async with db.tx(mallory, household) as conn:
             for table, column in [("recipe", "household_id"), ("membership", "household_id"),
                                   ("household", "id"), ("invitation", "household_id"),
-                                  ("household_link", "household_id"), ("share_grant", "from_household_id")]:
+                                  ("household_link", "household_id"), ("share_grant", "from_household_id"),
+                                  ("place", "household_id"), ("visit", "household_id"), ("dish", "household_id"),
+                                  ("photo", "household_id"), ("ingredient", "household_id"),
+                                  ("food_correction", "household_id")]:
                 assert a not in {r[column] for r in await conn.fetch(f"SELECT * FROM {table}")}, table
             assert alice_id not in {r["id"] for r in await conn.fetch("SELECT id FROM account")}
             assert await conn.fetch("SELECT * FROM session") == []
@@ -180,6 +214,9 @@ async def test_cannot_write_into_another_household(world):
     mallory, a, m = await account_id(world["mallory"]), uuid.UUID(world["a"]), uuid.UUID(world["m"])
     writes = [
         ("INSERT INTO recipe (household_id, title) VALUES ($1, 'x')", a),
+        ("INSERT INTO place (household_id, name) VALUES ($1, 'x')", a),
+        ("INSERT INTO photo (household_id) VALUES ($1)", a),
+        ("INSERT INTO osm_place (id, name, search, kind, lat, lon) VALUES ($1::uuid::text, 'x', 'x', 'bar', 1, 1)", a),
         ("INSERT INTO membership (household_id, account_id) VALUES ($1, app_user_id())", a),
         ("INSERT INTO invitation (kind, household_id, token_hash, expires_at) "
          "VALUES ('member', $1, 'x', now())", a),
@@ -203,7 +240,8 @@ async def test_sign_in_context_cannot_read_content(world):
 
     async with db.system_tx() as conn:
         assert await conn.fetch("SELECT * FROM recipe") == []
-        assert await conn.fetch("SELECT * FROM share_grant") == []
+        for table in ("share_grant", "ingredient", "food_correction", "place", "visit", "dish", "photo"):
+            assert await conn.fetch(f"SELECT * FROM {table}") == [], table
 
 
 async def test_refuses_to_start_with_an_unsafe_role():

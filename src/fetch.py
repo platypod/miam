@@ -8,6 +8,7 @@ that change their answer between two lookups, go through it too.
 import asyncio
 import ipaddress
 import socket
+from collections.abc import Callable
 
 import httpcore
 import httpx
@@ -16,7 +17,6 @@ MAX_BYTES = 5_000_000
 PORTS = {80, 443}
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; Miam; +https://github.com/platypod/miam)",
-    "Accept": "text/html,application/xhtml+xml",
     "Accept-Language": "fr,en;q=0.8",
 }
 
@@ -75,12 +75,11 @@ class PublicTransport(httpx.AsyncHTTPTransport):
         )
 
 
-async def fetch_page(url: str) -> tuple[str, str]:
-    """The page's HTML and its final address."""
+async def _get(url: str, accept: str, limit: int) -> tuple[httpx.Response, bytes]:
     try:
         async with asyncio.timeout(20):
             async with httpx.AsyncClient(
-                transport=PublicTransport(), headers=HEADERS, timeout=10,
+                transport=PublicTransport(), headers={**HEADERS, "Accept": accept}, timeout=10,
                 follow_redirects=True, max_redirects=5, trust_env=False,
             ) as client, client.stream("GET", url) as response:
                 if response.status_code != 200:
@@ -88,8 +87,40 @@ async def fetch_page(url: str) -> tuple[str, str]:
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk
-                    if len(body) > MAX_BYTES:
+                    if len(body) > limit:
                         raise FetchError("too large")
-                return body.decode(response.encoding or "utf-8", "replace"), str(response.url)
-    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, LookupError, UnicodeError) as e:
+                return response, bytes(body)
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, UnicodeError, ValueError) as e:
+        raise FetchError(str(e)) from e
+
+
+async def fetch_page(url: str) -> tuple[str, str]:
+    """The page's HTML and its final address."""
+    response, body = await _get(url, "text/html,application/xhtml+xml", MAX_BYTES)
+    try:
+        return body.decode(response.encoding or "utf-8", "replace"), str(response.url)
+    except LookupError as e:
+        raise FetchError(str(e)) from e
+
+
+async def fetch_image(url: str) -> bytes:
+    return (await _get(url, "image/webp,image/jpeg,image/png", 15_000_000))[1]
+
+
+async def follow(url: str, enough: Callable[[str], bool]) -> str:
+    """Follow a short link until an address is `enough`, without opening that one."""
+    try:
+        async with asyncio.timeout(20):
+            async with httpx.AsyncClient(
+                transport=PublicTransport(), headers=HEADERS, timeout=10, trust_env=False
+            ) as client:
+                for _ in range(5):
+                    async with client.stream("GET", url) as response:
+                        if not response.is_redirect:
+                            return url
+                        url = str(response.next_request.url)
+                    if enough(url):
+                        return url
+        return url
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError, UnicodeError, ValueError) as e:
         raise FetchError(str(e)) from e

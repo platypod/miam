@@ -17,7 +17,8 @@ COPY src/ ./src/
 COPY --from=frontend /frontend/dist ./frontend/dist
 
 ARG VERSION=dev
-ENV VERSION=$VERSION PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN mkdir /data && chown 1000:1000 /data
+ENV VERSION=$VERSION DATA_DIR=/data PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 1000:1000
 EXPOSE 8080
 # One process: the sign-in rate limit is kept in memory.

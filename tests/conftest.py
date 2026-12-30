@@ -2,6 +2,7 @@
 
 import asyncio
 import socket
+import tempfile
 import threading
 import uuid
 from os import environ
@@ -34,6 +35,10 @@ environ.update(
     OIDC_CLIENT_SECRET="provider-secret",
     OIDC_ADMIN_GROUP="miam_admin",
     LOCAL_LOGIN="true",
+    # Tests load their own places and never ask the outside.
+    PLACES_URL="",
+    GEOCODER_URL="",
+    DATA_DIR=tempfile.mkdtemp(prefix="miam-test-"),
 )
 
 

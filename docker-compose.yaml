@@ -19,6 +19,8 @@ services:
       OIDC_NAME: ${OIDC_NAME:-SSO}
       OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-}
       LOCAL_LOGIN: ${LOCAL_LOGIN:-}
+    volumes:
+      - data:/data
 
   db:
     image: postgres:17-alpine
@@ -38,4 +40,5 @@ services:
       retries: 20
 
 volumes:
+  data:
   db:

@@ -27,6 +27,11 @@ def _minutes(value: Any) -> int | None:
     return int(value) if isinstance(value, (int, float)) and 0 < value <= 100_000 else None
 
 
+def _picture(url: str) -> str:
+    """Empty for the drawing sites show when a recipe has no photo."""
+    return "" if re.search(r"/default[^/]*$", url.split("?")[0]) else url
+
+
 def draft(page: str, url: str) -> dict | None:
     """None when the page holds no recipe we can read."""
     recipe = _try(lambda: scrape_html(page, org_url=url, supported_only=False))
@@ -57,4 +62,5 @@ def draft(page: str, url: str) -> dict | None:
         "ingredients": lines[:200],
         "steps": [s for s in steps if s][:100],
         "source_url": url[:2000],
+        "image": _picture(str(_try(recipe.image) or "")),
     }

@@ -9,6 +9,13 @@ def _flag(name: str, default: bool) -> bool:
     return default if not value else value in ("1", "true", "yes", "on")
 
 
+PLACES_URL = (
+    "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/osm-france-food-service/exports/csv"
+    "?delimiter=%3B&select=name,type,brand,cuisine,vegetarian,vegan,opening_hours,takeaway,siret,phone,"
+    "website,meta_name_com,meta_geo_point,meta_osm_id,meta_osm_type"
+)
+
+
 @dataclass(frozen=True)
 class Settings:
     # The app's own role: must not own the tables (checked at startup).
@@ -26,6 +33,12 @@ class Settings:
     oidc_admin_group: str
     local_login: bool
     setup_code: str
+    # Photos. Back this folder up together with the database.
+    data_dir: str
+    places_url: str
+    geocoder_url: str
+    tile_url: str
+    tile_attribution: str
     session_days: int = 30
     invitation_days: int = 7
 
@@ -59,6 +72,13 @@ def load() -> Settings:
         oidc_admin_group=environ.get("OIDC_ADMIN_GROUP", ""),
         local_login=_flag("LOCAL_LOGIN", default=not issuer),
         setup_code=environ.get("SETUP_CODE", ""),
+        data_dir=environ.get("DATA_DIR") or "data",
+        # Set to an empty value to turn off.
+        places_url=environ.get("PLACES_URL", PLACES_URL),
+        geocoder_url=environ.get("GEOCODER_URL", "https://data.geopf.fr/geocodage").rstrip("/"),
+        tile_url=environ.get("TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        tile_attribution=environ.get("TILE_ATTRIBUTION")
+        or '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
     )
 
 

@@ -96,7 +96,7 @@ def test_draft():
     assert draft == {
         "title": "Tarte & pommes", "servings": 6, "prep_minutes": 20, "cook_minutes": 60,
         "ingredients": ["3 pommes", "200 g de farine", "Sel", "Poivre"],
-        "steps": ["Couper les pommes.", "Cuire 1 h."], "source_url": "https://example.com/tarte"}
+        "steps": ["Couper les pommes.", "Cuire 1 h."], "source_url": "https://example.com/tarte", "image": ""}
     assert importer.draft("<html><body>Rien ici</body></html>", "https://example.com/") is None
 
 

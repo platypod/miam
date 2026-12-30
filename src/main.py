@@ -1,28 +1,35 @@
 """Miam: what to eat, at home or outside."""
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from os import environ
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 import db
-from api import auth, households, recipes
+import osm
+from api import auth, households, photos, places, recipes
 from config import settings
 
-logging.basicConfig(level=environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
+logging.basicConfig(force=True, level=environ.get("LOG_LEVEL", "INFO"), format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("miam")
 DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
+_tiles = urlsplit(settings.tile_url)
+MAX_BODY = 35_000_000
+
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        f"default-src 'self'; img-src 'self' blob: data: {_tiles.scheme}://{_tiles.netloc}; style-src 'self' 'unsafe-inline'; "
         "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ),
-    "Referrer-Policy": "same-origin",
+    # Map tile servers refuse requests that do not say which site they come from.
+    "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Content-Type-Options": "nosniff",
 }
 
@@ -33,7 +40,10 @@ async def lifespan(_: FastAPI):
     await db.connect()
     if await auth.setup_required():
         log.warning("No account yet. Open %s and use setup code: %s", settings.public_url, auth.setup_code)
+    refresher = asyncio.create_task(osm.keep_fresh())
     yield
+    refresher.cancel()
+    await asyncio.gather(refresher, return_exceptions=True)
     await db.disconnect()
 
 
@@ -51,6 +61,9 @@ async def guard(request: Request, call_next):
     # Another site can make a browser send a form, but not this header.
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("x-miam") != "1":
         response = JSONResponse({"detail": "missing_header"}, 403)
+    # Refused before anything reads it. A body of unknown length is refused too.
+    elif "transfer-encoding" in request.headers or int(request.headers.get("content-length") or 0) > MAX_BODY:
+        response = JSONResponse({"detail": "file_too_large"}, 413)
     else:
         response = await call_next(request)
     if not request.url.path.startswith("/api/docs"):  # Swagger loads from a CDN
@@ -72,6 +85,10 @@ app.include_router(auth.router)
 app.include_router(households.router)
 app.include_router(recipes.router)
 app.include_router(recipes.food_router)
+app.include_router(places.router)
+app.include_router(places.visit_router)
+app.include_router(places.map_router)
+app.include_router(photos.router)
 
 
 @app.get("/{path:path}", include_in_schema=False)

@@ -1,6 +1,8 @@
+import io
 import uuid
 
 import httpx
+from PIL import Image
 
 PASSWORD = "correct horse battery"
 
@@ -52,3 +54,9 @@ async def link(a, household_a, b, household_b) -> None:
 async def new_recipe(browser, household, title="Soupe", **fields) -> str:
     body = {"title": title, **fields}
     return (await ok(browser.post(f"/api/h/{household}/recipes", json=body)))["id"]
+
+
+def picture(size=(40, 30), form="JPEG", **options) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, "orange").save(out, form, **options)
+    return out.getvalue()
