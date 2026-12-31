@@ -351,7 +351,9 @@ async def everything(conn: asyncpg.Connection) -> list[Known]:
     stamp = tuple(await conn.fetchrow("SELECT count(*), max(read_at) FROM public_recipe"))
     if _known[0] != stamp:
         rows = await conn.fetch(f"SELECT {FIELDS}, lines, search, meal FROM public_recipe ORDER BY title, id")
-        _known = (stamp, await asyncio.to_thread(lambda: [_work_out(r) for r in rows]))
+        # Some sources hold the same recipe twice.
+        once = {(names.plain(r["title"]), frozenset(r["foods"])): r for r in reversed(rows)}
+        _known = (stamp, await asyncio.to_thread(lambda: [_work_out(r) for r in reversed(once.values())]))
     return _known[1]
 
 

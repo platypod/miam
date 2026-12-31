@@ -67,13 +67,7 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
         if any(p not in everyone for p in body.people):
             raise error(404, "not_found")
         eating = [everyone[p] for p in dict.fromkeys(body.people)]
-        if not body.tastes:
-            eating = [{**p, "likes": [], "dislikes": [], "cuisines": []} for p in eating]
-        if not body.diets:
-            eating = [{**p, "diets": []} for p in eating]
-        if body.diet_for_all:
-            eating.append({"id": None, "name": "", "allergens": [], "allergy_foods": [], "diets": [body.diet_for_all],
-                           "likes": [], "dislikes": [], "cuisines": []})
+        eating = suggest.this_time(eating, body.tastes, body.diets, body.diet_for_all)
         recipes = await conn.fetch(
             "SELECT id, title, servings, prep_minutes, cook_minutes, tags, photo_id, source_url FROM recipe")
         public = [] if body.known or body.where == "out" else await public_recipes.everything(conn)

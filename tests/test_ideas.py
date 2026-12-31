@@ -138,6 +138,24 @@ async def test_discover_and_keep(home, public, monkeypatch):  # noqa: F811
     assert ours["steps"] == [] and len(ours["ingredients"]) == 2 and discover.PAGE
 
 
+async def test_discover_filters(home, public):  # noqa: F811
+    me = (await ok(home.web.get("/api/me")))["id"]
+    await ok(home.web.put(f"{home.url}/people/{me}", json={"allergens": ["milk"], "diets": ["vegan"], "dislikes": ["poireau"]}))
+
+    async def look(**body):
+        found = await ok(home.web.post(f"{home.url}/public-recipes", json={"kind": "any", **body}))
+        return {r["title"]: codes(r) for r in found["recipes"]}
+
+    assert set(await look()) == {"Poêlée de poireaux", "Gâteau au chocolat"} and "dislikes" in (await look())["Poêlée de poireaux"]
+    # Parmesan is milk: putting diets aside does not bring the omelette back.
+    assert "Omelette italienne" not in await look(diets=False)
+    await ok(home.web.put(f"{home.url}/people/{me}", json={"diets": ["vegan"], "dislikes": ["poireau"]}))
+    assert "Omelette italienne" in await look(diets=False) and "Omelette italienne" not in await look(diets=False, diet_for_all="vegan")
+    assert "dislikes" not in (await look(tastes=False))["Poêlée de poireaux"]
+    assert set(await look(diets=False, cuisines=["italian"])) == {"Omelette italienne"}
+    assert set(await look(foods=["poireau"])) == {"Poêlée de poireaux"}
+
+
 async def test_ideas_use_public_recipes(home, public):  # noqa: F811
     found, _ = await ask(home)
     assert set(found) == {"Poêlée de poireaux", "Omelette italienne"}

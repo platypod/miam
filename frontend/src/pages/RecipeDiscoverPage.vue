@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { api, type Food, type PublicFound, type PublicSummary } from '../api'
-import { keepRecipe } from '../deciding'
+import { api, type Food, type Person, type PublicFound, type PublicSummary } from '../api'
+import { onReturn } from '../browsing'
+import { keepRecipe, keptRecipes } from '../deciding'
 import { duration, foodName, loadFoods } from '../recipe'
 import RecipeTabs from '../RecipeTabs.vue'
 import { active, here } from '../session'
 import { read, write } from '../store'
 import { useAction } from '../useAction'
+import TasteFilters, { askOver, countOver, NONE } from '../TasteFilters.vue'
 import VerdictList from '../VerdictList.vue'
 
 const { busy, error, run } = useAction()
 const KEY = `discover:${active.value!.id}`
-const filters = reactive({ kind: 'meal', in_season: false, quick: false, ...read<object>(KEY) })
+const filters = reactive({ kind: 'meal', in_season: false, max_minutes: 0, ...read<object>(KEY) })
+const over = reactive(NONE())
+const count = computed(() => countOver(over) + (filters.max_minutes ? 1 : 0))
+const reset = () => { filters.max_minutes = 0; Object.assign(over, NONE()) }
 const words = ref('')
 const found = ref<PublicFound | null>(null)
 const foods = ref(new Map<string, Food>())
@@ -20,14 +25,22 @@ let asked = 0
 async function load(more = false) {
   const mine = ++asked
   const answer = await api<PublicFound>('POST', here('/public-recipes'), {
-    words: words.value.trim().split(/\s+/).filter(Boolean).slice(0, 10).map((w) => w.slice(0, 60)), kind: filters.kind, in_season: filters.in_season, ...(filters.quick ? { max_minutes: 30 } : {}), skip: more ? found.value!.recipes.length : 0,
+    words: words.value.trim().split(/\s+/).filter(Boolean).slice(0, 10).map((w) => w.slice(0, 60)), kind: filters.kind, in_season: filters.in_season, ...(filters.max_minutes ? { max_minutes: filters.max_minutes } : {}), ...askOver(over), skip: more ? found.value!.recipes.length : 0,
   }, 20_000)
   if (mine !== asked) return
   found.value = more ? { ...answer, recipes: [...found.value!.recipes, ...answer.recipes] } : answer
 }
 const again = (more = false) => { error.value = ''; busy.value = false; return run(() => load(more)) }
-onMounted(async () => { void again(); try { foods.value = await loadFoods() } catch { /* names come later */ } })
-watch(filters, () => { write(KEY, filters); void again() })
+// As on the ideas page: the list stays as it was, unless someone's allergies or tastes changed.
+const readPeople = () => api<Person[]>('GET', here('/people'), undefined, 20_000).then((p) => JSON.stringify(p)).catch(() => '')
+let profiles = ''
+onReturn(async () => {
+  found.value?.recipes.forEach((r) => { r.kept ??= keptRecipes.get(r.id) ?? null })
+  const now = await readPeople()
+  if (now && now !== profiles) { profiles = now; void again() }
+}, () => { void again(); void readPeople().then((p) => { profiles = p }) })
+onMounted(async () => { void again(); void readPeople().then((p) => { profiles = p }); try { foods.value = await loadFoods() } catch { /* names come later */ } })
+watch([filters, over], () => { write(KEY, filters); void again() })
 let timer = 0
 watch(words, () => { clearTimeout(timer); timer = window.setTimeout(() => void again(), 350) })
 
@@ -51,8 +64,14 @@ const elsewhere = computed(() => {
     <button v-for="k in ['meal', 'starter', 'dessert', 'any']" :key="k" class="small" :class="{ quiet: filters.kind !== k }" :aria-pressed="filters.kind === k" @click="filters.kind = k">{{ $t(`publicRecipes.kinds.${k}`) }}</button>
     <span class="gap" />
     <button class="small" :class="{ quiet: !filters.in_season }" :aria-pressed="filters.in_season" @click="filters.in_season = !filters.in_season">{{ $t('season.filter') }}</button>
-    <button class="small" :class="{ quiet: !filters.quick }" :aria-pressed="filters.quick" @click="filters.quick = !filters.quick">{{ $t('publicRecipes.quick') }}</button>
   </div>
+  <details style="margin-top: 12px">
+    <summary>{{ $t('tonight.filters') }}<template v-if="count"> ({{ count }})</template></summary>
+    <label>{{ $t('tonight.time') }}<select v-model.number="filters.max_minutes"><option :value="0">–</option><option v-for="m in [15, 30, 45, 60, 90]" :key="m" :value="m">{{ duration(m) }}</option></select></label>
+    <p v-if="filters.max_minutes" class="soft">{{ $t('publicRecipes.timeHelp') }}</p>
+    <TasteFilters :over="over" :foods="foods" :food-label="$t('publicRecipes.with')" />
+    <button v-if="count" type="button" class="quiet small" @click="reset">{{ $t('tonight.reset') }}</button>
+  </details>
   <p v-if="error" class="error" role="alert">{{ error }} <button class="quiet small" @click="again()">{{ $t('common.retry') }}</button></p>
   <p v-if="!found && !error" class="soft">{{ $t('common.loading') }}</p>
   <template v-if="found">

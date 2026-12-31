@@ -9,13 +9,14 @@ export interface Candidate { key: string; kind: Kind; title: string; recipe_id?:
 
 /** Those saved since the lists on screen were read. */
 export const keptPlaces = reactive(new Map<string, string>())
+export const keptRecipes = reactive(new Map<string, string>())
 
 // For this tab and this household: a list being compared, not something to keep.
 const KEY = 'miam.shortlist'
 const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { household: string; list: Candidate[] } | null
 export const shortlist = reactive({ household: saved?.household ?? '', list: saved?.list ?? ([] as Candidate[]) })
 watch(shortlist, (s) => sessionStorage.setItem(KEY, JSON.stringify(s)))
-watch(() => active.value?.id, (id) => { if (id && id !== shortlist.household) { Object.assign(shortlist, { household: id, list: [] }); keptPlaces.clear() } }, { immediate: true })
+watch(() => active.value?.id, (id) => { if (id && id !== shortlist.household) { Object.assign(shortlist, { household: id, list: [] }); keptPlaces.clear(); keptRecipes.clear() } }, { immediate: true })
 
 export const MAX = 10
 export const isListed = (key: string) => shortlist.list.some((c) => c.key === key)
@@ -38,7 +39,11 @@ export function planned(c: Omit<Candidate, 'key'>, day: string, meal: Meal, serv
 }
 
 /** Copies a public recipe among ours. The same one when it is there already. */
-export const keepRecipe = async (id: string) => (await api<{ id: string }>('POST', here(`/public-recipes/${id}/keep`))).id
+export async function keepRecipe(id: string) {
+  const ours = (await api<{ id: string }>('POST', here(`/public-recipes/${id}/keep`))).id
+  keptRecipes.set(id, ours)
+  return ours
+}
 
 /** Saves a place known to OpenStreetMap among ours. The same one when it is there already. */
 export async function keepPlace(p: Omit<Found, 'distance' | 'open' | 'place_id' | 'kind' | 'city'>): Promise<string> {

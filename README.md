@@ -62,7 +62,7 @@ Miam refuses to start if the second one could bypass household separation.
 ### Discover
 
 The *Discover* tab offers public recipes, to preview and copy among yours. They are filtered for
-your household's allergies and diets. Miam reads three French sources and keeps them for a month:
+your household's allergies and diets, with the same filters as the meal ideas. Miam reads three French sources and keeps them for a month:
 
 | Source | Licence |
 |---|---|

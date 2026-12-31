@@ -13,7 +13,7 @@ import diet
 import public_recipes
 import suggest
 from api.deps import CurrentHousehold, Household, error
-from api.people import people
+from api.people import Foods, people
 from api.recipes import RecipeBody, add_recipe, own_photo, read_page
 
 router = APIRouter(prefix="/api/h/{household_id}/public-recipes")
@@ -29,6 +29,12 @@ class SearchBody(BaseModel):
     kind: Literal["meal", "starter", "dessert", "any"] = "meal"
     in_season: bool = False
     max_minutes: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    # As in the meal ideas: over the members' tastes, for this search only.
+    cuisines: Annotated[list[Annotated[str, Field(min_length=1, max_length=40)]], Field(max_length=50)] = []
+    foods: Foods = []
+    diet_for_all: Literal[tuple(diet.DIETS)] | None = None
+    tastes: bool = True
+    diets: bool = True
     skip: Annotated[int, Field(ge=0, le=10_000)] = 0
 
 
@@ -48,6 +54,8 @@ async def search(body: SearchBody, household: CurrentHousehold):
             "SELECT food, place, expires_on FROM stock_item WHERE household_id = $1 AND NOT leftover AND food IS NOT NULL "
             "AND (expires_on IS NULL OR expires_on >= current_date)", household.id)
         kept = await _kept(conn, household)
+    members = suggest.this_time(members, body.tastes, body.diets, body.diet_for_all)
+    wanted, cuisines = set(body.foods), set(body.cuisines)
     at_home = {s["food"] for s in stock}
     soon = {s["food"] for s in stock if s["place"] != "freezer" and s["expires_on"] and (s["expires_on"] - today).days <= 2}
     words = [w for word in body.words for w in suggest.search_words(word)]
@@ -56,6 +64,8 @@ async def search(body: SearchBody, household: CurrentHousehold):
         if any(w not in r.search for w in words):
             continue
         if body.kind == "meal" and not r.meal or body.kind in KINDS and not KINDS[body.kind] & set(r.facts["tags"]):
+            continue
+        if (wanted and not wanted & r.dish.foods) or (cuisines and not suggest.of_cuisine(cuisines, r.facts["title"], r.facts["tags"])):
             continue
         minutes = (r.facts["prep_minutes"] or 0) + (r.facts["cook_minutes"] or 0) or None
         if body.max_minutes and not (minutes and minutes <= body.max_minutes):

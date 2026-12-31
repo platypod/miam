@@ -5,9 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, type Food, type Person, type Reason, type Tonight, type TonightOption } from '../api'
 import { onReturn } from '../browsing'
 import type { Meal } from '../changes'
-import ChipList from '../ChipList.vue'
-import { COMMON, cuisineName } from '../cuisines'
-import FoodPicker from '../FoodPicker.vue'
+import { cuisineName } from '../cuisines'
 import { asCandidate, isListed, keepPlace, keepRecipe, planned, keptPlaces, shortlist, toggle } from '../deciding'
 import { locate, locateIfAllowed, position, showDistance } from '../position'
 import { duration, foodName, loadFoods } from '../recipe'
@@ -15,6 +13,7 @@ import { active, here } from '../session'
 import { read, write } from '../store'
 import { eatAt, nextMeal } from '../tonight'
 import { useAction } from '../useAction'
+import TasteFilters, { askOver, countOver, NONE } from '../TasteFilters.vue'
 import VerdictList from '../VerdictList.vue'
 import { asDate, change, today, week } from '../week'
 
@@ -26,12 +25,9 @@ const meal = ref<Meal>(nextMeal(route.query.day, route.query.meal).meal)
 const when = computed(() => nextMeal(route.query.day, meal.value))
 const KEY = `tonight:${active.value!.id}`
 const filters = reactive({ where: 'any', max_minutes: 0, max_distance: 3000, budget: 0, away: [] as string[], guests: [] as string[], ...read<object>(KEY) })
-// For this look only, over what people said of their tastes: never kept, so never a surprise tomorrow.
-const NONE = { diet_for_all: '', cuisines: [] as string[], foods: [] as string[], no_tastes: false, no_diets: false, known: false }
-const over = reactive({ ...NONE })
-const active_filters = computed(() => [filters.max_minutes, filters.budget, over.diet_for_all, over.cuisines.length, over.foods.length, over.no_tastes, over.no_diets, over.known].filter(Boolean).length)
-const reset = () => { Object.assign(filters, { max_minutes: 0, budget: 0 }); Object.assign(over, NONE) }
-const cuisines = computed(() => COMMON.map((c) => ({ value: c, label: cuisineName(c) })).sort((a, b) => a.label.localeCompare(b.label)))
+const over = reactive({ ...NONE(), known: false })
+const active_filters = computed(() => [filters.max_minutes, filters.budget, over.known].filter(Boolean).length + countOver(over))
+const reset = () => { Object.assign(filters, { max_minutes: 0, budget: 0 }); Object.assign(over, NONE(), { known: false }) }
 const people = ref<Person[]>([])
 const foods = ref(new Map<string, Food>())
 const found = ref<Tonight | null>(null)
@@ -54,7 +50,7 @@ async function load(more = false) {
   const answer = await api<Tonight>('POST', here('/tonight'), {
     people: eating.value.map((p) => p.id), at: eatAt(when.value), where: filters.where, max_distance: filters.max_distance, seen: seen.value,
     ...(filters.max_minutes ? { max_minutes: filters.max_minutes } : {}), ...(filters.budget ? { budget: filters.budget } : {}), ...(at ? { lat: at.lat, lon: at.lon } : {}),
-    ...(over.diet_for_all ? { diet_for_all: over.diet_for_all } : {}), cuisines: over.cuisines, foods: over.foods, tastes: !over.no_tastes, diets: !over.no_diets, known: over.known,
+    ...askOver(over), known: over.known,
   }, 20_000)
   if (mine !== asked) return // two quick changes: only the last one counts
   found.value = more && found.value ? { ...answer, options: [...found.value.options, ...answer.options] } : answer
@@ -128,11 +124,8 @@ const removed = computed(() => Object.entries(found.value?.removed ?? {}).map(([
       <label>{{ $t('discover.radius') }}<select v-model.number="filters.max_distance"><option v-for="r in [500, 1000, 3000, 10000, 30000]" :key="r" :value="r">{{ showDistance(r) }}</option></select></label>
       <label>{{ $t('tonight.budget') }}<select v-model.number="filters.budget"><option :value="0">–</option><option v-for="b in [15, 25, 40, 60, 100]" :key="b" :value="b">{{ b }} €</option></select></label>
     </div>
-    <p class="soft">{{ $t('tonight.overHelp') }}</p>
-    <label>{{ $t('tonight.diet') }}<select v-model="over.diet_for_all"><option value="">{{ $t('tonight.eachDiet') }}</option><option v-for="x in ['vegetarian', 'vegan', 'pescatarian', 'no_pork', 'no_alcohol']" :key="x" :value="x">{{ $t(`diets.${x}`) }}</option></select></label>
-    <FoodPicker v-if="filters.where !== 'out'" v-model="over.foods" :foods="foods" :label="$t('tonight.with')" />
-    <details class="inner"><summary>{{ $t('places.cuisine') }}<template v-if="over.cuisines.length"> : {{ over.cuisines.map(cuisineName).join(', ') }}</template></summary><ChipList v-model="over.cuisines" :options="cuisines" :label="$t('places.cuisine')" /></details>
-    <label v-for="k in (['no_tastes', 'no_diets', 'known'] as const)" :key="k" class="check"><input v-model="over[k]" type="checkbox" /><span>{{ $t(`tonight.${k}`) }}</span></label>
+    <TasteFilters :over="over" :foods="foods" :food-label="filters.where === 'out' ? '' : $t('tonight.with')" />
+    <label class="check"><input v-model="over.known" type="checkbox" /><span>{{ $t('tonight.known') }}</span></label>
     <button v-if="active_filters" type="button" class="quiet small" @click="reset">{{ $t('tonight.reset') }}</button>
   </details>
   <p v-if="filters.where !== 'home'" class="soft">

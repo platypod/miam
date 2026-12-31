@@ -87,6 +87,18 @@ class Option:
                 "reasons": self.reasons, "warnings": self.warnings}
 
 
+def this_time(people: list[dict], tastes: bool, diets: bool, diet_for_all: str | None) -> list[dict]:
+    """What was asked for one look comes before the profiles. Allergies are never put aside."""
+    if not tastes:
+        people = [{**p, "likes": [], "dislikes": [], "cuisines": []} for p in people]
+    if not diets:
+        people = [{**p, "diets": []} for p in people]
+    if diet_for_all:
+        people = [*people, {"id": None, "name": "", "allergens": [], "allergy_foods": [], "diets": [diet_for_all],
+                            "likes": [], "dislikes": [], "cuisines": []}]
+    return people
+
+
 def tastes(option: Option, foods: set[str], people: list[Mapping]) -> None:
     likes = {f: p["name"] for p in people for f in p["likes"] if f in foods}
     if likes:

@@ -16,7 +16,7 @@ const retry = () => router.go(0)
     <!-- Changing household rebuilds the page, so nothing of the previous one stays on screen. -->
     <!-- The lists people browse stay as they were while a detail is open. -->
     <RouterView v-else v-slot="{ Component }">
-      <KeepAlive :include="['TonightPage', 'DiscoverPage', 'PlacesPage']" :max="3"><component :is="Component" :key="`${active?.id}:${route.path}`" /></KeepAlive>
+      <KeepAlive :include="['TonightPage', 'DiscoverPage', 'PlacesPage', 'RecipeDiscoverPage']" :max="4"><component :is="Component" :key="`${active?.id}:${route.path}`" /></KeepAlive>
     </RouterView>
   </main>
   <nav v-if="session.me && active && !route.meta.open" class="tabs">

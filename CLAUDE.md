@@ -85,7 +85,7 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 
 ## Lists people browse
 
-- Meal ideas, Places and Discover stay mounted while a detail is open (`KeepAlive` in `App.vue`), so that
+- Meal ideas, Places and both Discover pages stay mounted while a detail is open (`KeepAlive` in `App.vue`), so that
   "back" finds the same list. `browsing.ts` decides when to read again. Going back to the ideas
   reads the profiles again, and the list with them if they changed: allergies are never stale.
 
