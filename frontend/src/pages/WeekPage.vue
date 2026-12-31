@@ -34,7 +34,7 @@ const target = (e: Entry) => (e.recipe_id ? { path: `/recipes/${e.recipe_id}`, q
 
 <template>
   <div class="head">
-    <div><h1>{{ $t('week.title') }}</h1><span class="soft">{{ active?.name }} · <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink></span></div>
+    <div><h1>{{ $t('week.title') }}</h1><span class="soft">{{ active?.name }}</span></div>
     <div class="stepper">
       <RouterLink class="button quiet small" :to="{ query: { from: addDays(first, -7) } }" replace :aria-label="$t('week.previous')">‹</RouterLink>
       <RouterLink class="button quiet small" :to="{ query: {} }" replace>{{ $d(asDate(first), 'short') }}</RouterLink>

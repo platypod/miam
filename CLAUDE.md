@@ -49,7 +49,8 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 - **Bound every search in opening hours**: `next_change()` takes seconds on a place that never
   closes, and the whole server waits.
 - **Unknown is not closed.** `open` is true, false or null, and the screens say "unknown".
-- **Visits and dishes are never shared**, even when their place is.
+- **Visits and dishes are never shared**, even when their place is. A dish hangs on a visit, or
+  directly on a place (a score and a note, no visit): read both.
 - A place found by name only is marked `guessed`: people must be able to see it and refuse it.
 - OpenStreetMap's tile rules: credit always visible, a Referer sent, nothing downloaded in
   advance or kept for offline use.
@@ -81,6 +82,12 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
 - A page we do not understand is skipped, never half read. A source that suddenly shrinks is
   taken as broken, and the old copy stays.
 - Their ids come from the source and its reference, so they survive a new reading.
+
+## Lists people browse
+
+- Meal ideas and Discover stay mounted while a detail is open (`KeepAlive` in `App.vue`), so that
+  "back" finds the same list. `browsing.ts` decides when to read again. Going back to the ideas
+  reads the profiles again, and the list with them if they changed: allergies are never stale.
 
 ## Stock
 

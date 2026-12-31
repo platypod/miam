@@ -53,9 +53,14 @@ const resetPassword = (a: AdminAccount) => {
 </script>
 
 <template>
-  <p v-if="active"><RouterLink to="/household">‹ {{ $t('nav.household') }}</RouterLink></p>
+  <p v-if="!active"><RouterLink to="/welcome">‹ {{ $t('common.back') }}</RouterLink></p>
   <h1>{{ $t('settings.title') }}</h1>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+  <ul v-if="active" class="list" style="margin-top: 12px">
+    <li class="link"><RouterLink to="/household">{{ $t('nav.household') }} ›<span class="soft block">{{ active.name }}</span></RouterLink></li>
+    <li class="link"><RouterLink to="/people">{{ $t('people.title') }} ›<span class="soft block">{{ $t('settings.peopleHelp') }}</span></RouterLink></li>
+  </ul>
 
   <LookSettings />
 

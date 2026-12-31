@@ -8,7 +8,7 @@ import { cached } from './store'
 import { useAction } from './useAction'
 
 /** "Cook that dish": our recipe for something eaten outside, or ways to get one. */
-const props = defineProps<{ dish: Dish; visit: string }>()
+const props = defineProps<{ dish: Pick<Dish, 'name' | 'recipe_id' | 'recipe'>; path: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const { busy, error, run } = useAction()
@@ -21,7 +21,7 @@ const open = () => run(async () => {
 })
 const web = computed(() => `https://duckduckgo.com/?${new URLSearchParams({ q: `${t('again.query')} ${props.dish.name}` })}`)
 const link = (recipe_id: string | null) => run(async () => {
-  await api('PUT', here(`/visits/${props.visit}/dishes/${props.dish.id}/recipe`), { recipe_id })
+  await api('PUT', here(`${props.path}/recipe`), { recipe_id })
   emit('changed')
 })
 </script>
@@ -36,7 +36,7 @@ const link = (recipe_id: string | null) => run(async () => {
         <label>{{ $t('again.pick') }}<span class="with-button"><select v-model="chosen" required><option value="" disabled>–</option><option v-for="r in recipes" :key="r.id" :value="r.id">{{ r.title }}</option></select><button class="quiet" :disabled="busy || !chosen">{{ $t('again.link') }}</button></span></label>
       </form>
       <div class="actions">
-        <RouterLink class="button quiet small" :to="{ path: '/recipes/new', query: { title: dish.name, visit, dish: dish.id } }">{{ $t('again.write') }}</RouterLink>
+        <RouterLink class="button quiet small" :to="{ path: '/recipes/new', query: { title: dish.name, dish: path } }">{{ $t('again.write') }}</RouterLink>
         <a class="button quiet small" :href="web" target="_blank" rel="noopener noreferrer">{{ $t('again.web') }}</a>
       </div>
       <p class="soft">{{ $t('again.help') }}</p>

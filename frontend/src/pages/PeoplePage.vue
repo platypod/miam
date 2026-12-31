@@ -48,7 +48,7 @@ const summary = (p: Person) => {
 </script>
 
 <template>
-  <p><RouterLink to="/household">‹ {{ $t('nav.household') }}</RouterLink></p>
+  <p><RouterLink to="/settings">‹ {{ $t('nav.settings') }}</RouterLink></p>
   <h1>{{ $t('people.title') }}</h1>
   <p class="soft">{{ $t('people.private') }}</p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>

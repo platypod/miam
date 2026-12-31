@@ -191,8 +191,8 @@ async def get_recipe(recipe_id: UUID, household: CurrentHousehold):
         # Only ours: visits are never shared.
         dishes = await conn.fetch(
             "SELECT d.name, d.photo_id, d.rating, v.visited_on, p.id AS place_id, p.name AS place "
-            "FROM dish d JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = v.place_id "
-            "WHERE d.recipe_id = $1 AND d.household_id = $2 ORDER BY v.visited_on DESC, d.id", recipe_id, household.id)
+            "FROM dish d LEFT JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = coalesce(v.place_id, d.place_id) "
+            "WHERE d.recipe_id = $1 AND d.household_id = $2 ORDER BY v.visited_on DESC NULLS LAST, d.id", recipe_id, household.id)
     read = {}
     for line in lines:
         if line["food"]:

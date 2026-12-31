@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, type Food, type Ingredient, type Linked, type Recipe, type Verdict } from '../api'
+import BackLink from '../BackLink.vue'
 import IngredientFix from '../IngredientFix.vue'
 import VerdictList from '../VerdictList.vue'
 import { duration, foodName, formatNumber, inSeason, loadFoods, monthName, scaled, thisMonth } from '../recipe'
@@ -84,7 +85,7 @@ const drop = () => run(async () => {
 </script>
 
 <template>
-  <p><RouterLink to="/recipes">‹ {{ $t('recipes.title') }}</RouterLink></p>
+  <BackLink to="/recipes" :label="$t('recipes.title')" />
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="recipe">
     <img v-if="recipe.photo_id" class="cover" :src="`/api${here(`/photos/${recipe.photo_id}`)}`" alt="" />
@@ -143,7 +144,7 @@ const drop = () => run(async () => {
     <ul v-if="recipe.dishes?.length" class="list">
       <li v-for="(x, i) in recipe.dishes" :key="i" class="link"><RouterLink :to="`/places/${x.place_id}`">
         <img v-if="x.photo_id" class="thumb" :src="`/api${here(`/photos/${x.photo_id}`)}`" alt="" loading="lazy" />{{ x.name }} <StarRating v-if="x.rating" :model-value="x.rating" readonly />
-        <span class="soft block">{{ x.place }} · {{ $d(new Date(`${x.visited_on}T12:00:00`), 'long') }}</span>
+        <span class="soft block">{{ x.place }}<template v-if="x.visited_on"> · {{ $d(new Date(`${x.visited_on}T12:00:00`), 'long') }}</template></span>
       </RouterLink></li>
     </ul>
     <h2 v-if="recipe.notes">{{ $t('recipes.notes') }}</h2>

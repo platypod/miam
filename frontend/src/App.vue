@@ -14,7 +14,10 @@ const retry = () => router.go(0)
       <button @click="retry">{{ $t('common.retry') }}</button>
     </div>
     <!-- Changing household rebuilds the page, so nothing of the previous one stays on screen. -->
-    <RouterView v-else :key="`${active?.id}:${route.path}`" />
+    <!-- The two lists people browse stay as they were while a detail is open. -->
+    <RouterView v-else v-slot="{ Component }">
+      <KeepAlive :include="['TonightPage', 'DiscoverPage']" :max="2"><component :is="Component" :key="`${active?.id}:${route.path}`" /></KeepAlive>
+    </RouterView>
   </main>
   <nav v-if="session.me && active && !route.meta.open" class="tabs">
     <RouterLink to="/tonight" :class="{ 'router-link-active': /^\/(decide|votes)/.test(route.path) }">{{ $t('nav.ideas') }}</RouterLink>
@@ -22,6 +25,6 @@ const retry = () => router.go(0)
     <RouterLink to="/shopping" :class="{ 'router-link-active': route.path === '/stock' }">{{ $t('nav.shopping') }}</RouterLink>
     <RouterLink to="/recipes">{{ $t('nav.recipes') }}</RouterLink>
     <RouterLink to="/places">{{ $t('nav.places') }}</RouterLink>
-    <RouterLink to="/household" :class="{ 'router-link-active': route.path === '/people' }">{{ $t('nav.household') }}</RouterLink>
+    <RouterLink to="/settings" :class="{ 'router-link-active': /^\/(household|people|phone)$/.test(route.path) }">{{ $t('nav.settings') }}</RouterLink>
   </nav>
 </template>

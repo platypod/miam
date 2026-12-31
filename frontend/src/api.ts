@@ -20,7 +20,7 @@ export interface Nutrition { servings: number | null; missing: string[]; kcal: n
 /** The last three can be absent from a copy kept by an older version. */
 export interface Recipe extends Draft {
   id: string; notes: string; tags: string[]; ingredients: Ingredient[]; shared_by: string | null
-  seasonal?: string[]; nutrition?: Nutrition | null; dishes?: { name: string; photo_id: string | null; rating: number | null; visited_on: string; place_id: string; place: string }[]
+  seasonal?: string[]; nutrition?: Nutrition | null; dishes?: { name: string; photo_id: string | null; rating: number | null; visited_on: string | null; place_id: string; place: string }[]
 }
 export interface MapSettings { tile_url: string; attribution: string }
 export interface Address { label: string; lat: number; lon: number }
@@ -32,9 +32,14 @@ export interface ClosedDays { id: string; first_day: string; last_day: string }
 export interface PlaceAlert { kind: 'closed' | 'gone' | 'renamed'; date: string | null; name?: string; key: string }
 export interface Business { siret: string; name: string; address: string; state: 'open' | 'closed' | 'unknown'; closed_on: string | null; same: boolean }
 export interface Dish { id: string; name: string; rating: number | null; price: number | null; photo_id: string | null; recipe_id: string | null; recipe: string | null }
+/** A dish with its score and note, outside of any visit. */
+export interface Tasted { id: string; name: string; rating: number | null; notes: string; recipe_id: string | null; recipe: string | null }
 export interface Visit { id: string; visited_on: string; people: string[]; total: number | null; notes: string; dishes: Dish[] }
 export interface PlaceDraft extends PlaceFacts { address: string; phone: string; website: string | null; siret: string; source_url: string | null; place_id: string | null }
-export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; can_check: boolean; visits: Visit[] }
+export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; can_check: boolean; dishes: Tasted[]; visits: Visit[] }
+export type PlaceDetails = Pick<Place, 'name' | 'address' | 'lat' | 'lon' | 'open' | 'week' | 'opening_hours' | 'phone' | 'website'>
+/** A place we have not saved. `place_id`: ours, when we have. */
+export interface KnownPlace extends Omit<Found, 'distance'> { address: string; vegetarian: boolean | null; vegan: boolean | null; takeaway: boolean | null; week: Place['week']; closed_days: ClosedDays[] }
 export interface ImportItem extends Omit<PlaceDraft, 'place_id'> { status: 'to_try' | 'visited' | null; favourite: boolean; rating: number | null; tags: string[]; notes: string; city?: string; guessed?: boolean; exists: boolean }
 /** `filled` is false when nobody said anything yet: not the same as "no allergy". */
 export interface Person { id: string; name: string; guest: boolean; filled: boolean; allergens: string[]; allergy_foods: string[]; diets: string[]; dislikes: string[]; likes: string[]; cuisines: string[] }

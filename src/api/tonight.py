@@ -101,8 +101,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             f"{closures.FIELDS} FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id{closures.JOIN}")
         places = [await closures.tell(conn, p) for p in places]
         eaten_out = {r["recipe_id"]: r["name"] for r in await conn.fetch(
-            "SELECT d.recipe_id, p.name FROM dish d JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = v.place_id "
-            "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on", household.id)}
+            "SELECT d.recipe_id, p.name FROM dish d LEFT JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = coalesce(v.place_id, d.place_id) "
+            "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on NULLS FIRST", household.id)}
         around = await conn.fetch(
             f"SELECT {osm.FIELDS}, {hours.CLOSED_OSM}, {osm.DISTANCE} AS distance FROM osm_place o "
             f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food', 'food_court') "

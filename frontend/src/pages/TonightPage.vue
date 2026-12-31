@@ -3,11 +3,12 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Food, type Person, type Reason, type Tonight, type TonightOption } from '../api'
+import { onReturn } from '../browsing'
 import type { Meal } from '../changes'
 import ChipList from '../ChipList.vue'
 import { COMMON, cuisineName } from '../cuisines'
 import FoodPicker from '../FoodPicker.vue'
-import { asCandidate, isListed, keepPlace, keepRecipe, planned, shortlist, toggle } from '../deciding'
+import { asCandidate, isListed, keepPlace, keepRecipe, planned, keptPlaces, shortlist, toggle } from '../deciding'
 import { locate, position, showDistance } from '../position'
 import { duration, foodName, loadFoods } from '../recipe'
 import { active, here } from '../session'
@@ -60,19 +61,27 @@ async function load(more = false) {
 }
 const again = async (more = false) => { error.value = ''; busy.value = false; await run(() => load(more)) }
 const fresh = () => { seen.value = []; void again() }
-onMounted(async () => {
-  if (!await run(async () => {
-    people.value = await api<Person[]>('GET', here('/people'), undefined, 20_000)
-    foods.value = await loadFoods()
-  })) return
+const readPeople = () => api<Person[]>('GET', here('/people'), undefined, 20_000)
+let started = false
+async function start() {
+  if (!await run(async () => { people.value = await readPeople(); foods.value = await loadFoods() })) return
   // Already allowed: no need to ask again at each opening.
   if (filters.where !== 'home' && !position.at) {
     const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null)
     if (allowed?.state === 'granted') void locate().then(fresh, () => {}) // the ideas at home do not wait for it
   }
+  seen.value = []
   await again()
+  if (started) return
+  started = true
   watch([filters, meal, over], () => { write(KEY, filters); fresh() })
-})
+}
+onMounted(start)
+onReturn(async () => {
+  // The list stays as it was, unless someone's allergies or tastes changed meanwhile.
+  const now = await readPeople().catch(() => null)
+  if (now && JSON.stringify(now) !== JSON.stringify(people.value)) { people.value = now; fresh() }
+}, () => { meal.value = nextMeal(route.query.day, route.query.meal).meal; void start() })
 const others = () => { seen.value = found.value!.options.map((o) => o.key).slice(-500); void again(true) }
 const aroundMe = async () => { try { await locate() } catch (e) { error.value = t(`errors.${e}`); return } fresh() }
 const showRules = () => run(async () => { rules.value = await api('GET', here('/tonight/rules')) })
@@ -87,7 +96,8 @@ function reason(r: Reason): string {
   }, r.code === 'missing' ? r.n! : 1)
 }
 const kind = (o: TonightOption) => (o.kind === 'leftover' ? t('week.kind.leftover') : o.source ? `${t('tonight.home')} · ${t(`publicRecipes.sources.${o.source}`)}` : o.home ? t('tonight.home') : [t('tonight.out'), ...(o.cuisine ?? []).slice(0, 2).map(cuisineName)].join(' · '))
-const target = (o: TonightOption) => (o.public_id ? `/recipes/discover/${o.public_id}` : o.recipe_id ? { path: `/recipes/${o.recipe_id}`, query: o.servings && eating.value.length ? { for: eating.value.length } : {} } : o.place_id ? `/places/${o.place_id}` : null)
+const placeId = (o: TonightOption) => o.place_id ?? (o.found && keptPlaces.get(o.found.osm_id))
+const target = (o: TonightOption) => (o.public_id ? `/recipes/discover/${o.public_id}` : o.recipe_id ? { path: `/recipes/${o.recipe_id}`, query: o.servings && eating.value.length ? { for: eating.value.length } : {} } : placeId(o) ? `/places/${placeId(o)}` : o.found ? { path: `/places/known/${o.found.osm_id}`, query: { day: when.value.day, meal: meal.value } } : null)
 const eat = (o: TonightOption) => run(async () => {
   const chosen = { ...asCandidate(o) }
   if (o.found) Object.assign(chosen, { kind: 'place', place_id: await keepPlace(o.found) })
@@ -99,7 +109,7 @@ const removed = computed(() => Object.entries(found.value?.removed ?? {}).map(([
 </script>
 
 <template>
-  <div class="head"><div><h1>{{ $t('tonight.title') }}</h1><span class="soft">{{ $d(asDate(when.day), 'weekday') }}<template v-if="when.day === today()"> · {{ $t('week.today') }}</template> · <RouterLink to="/settings">{{ $t('nav.settings') }}</RouterLink></span></div>
+  <div class="head"><div><h1>{{ $t('tonight.title') }}</h1><span class="soft">{{ $d(asDate(when.day), 'weekday') }}<template v-if="when.day === today()"> · {{ $t('week.today') }}</template></span></div>
     <RouterLink class="button quiet small" :to="{ path: '/decide', query: when }">{{ $t('decide.title') }}<template v-if="shortlist.list.length"> ({{ shortlist.list.length }})</template></RouterLink>
   </div>
   <div class="chips" style="margin-top: 0">

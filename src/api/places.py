@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, Query, UploadFile
+from fastapi import APIRouter, Path, Query, UploadFile
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from starlette.concurrency import run_in_threadpool
 
@@ -177,6 +177,25 @@ async def _known(conn: asyncpg.Connection, osm_id: str, household: Household) ->
     return dict(row) if row else None
 
 
+@router.get("/known/{kind}/{number}")
+async def known_place(kind: Literal["node", "way", "relation"], number: Annotated[int, Path(ge=1, lt=10**19)],
+                      household: CurrentHousehold):
+    """A place we have not saved, in full: to look at it before choosing."""
+    osm_id = f"{kind}/{number}"
+    async with household.tx() as conn:
+        out = await _known(conn, osm_id, household)
+        if not out:
+            raise error(404, "not_found")
+        closed = await conn.fetch("SELECT id, first_day, last_day FROM closed_days WHERE osm_id = $1 "
+                                  "AND last_day >= current_date ORDER BY first_day, last_day", osm_id)
+    days = [(c["first_day"], c["last_day"]) for c in closed]
+    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=days)
+    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=days)
+    out["closed_days"] = [dict(c) for c in closed]
+    out["address"] = await geocode.address_at(out["lat"], out["lon"]) or out["city"]
+    return out
+
+
 class LinkBody(BaseModel):
     url: Url
 
@@ -329,6 +348,9 @@ async def get_place(place_id: UUID, household: CurrentHousehold):
         dishes = await conn.fetch(
             "SELECT d.id, d.visit_id, d.name, d.rating, d.price::float8, d.photo_id, d.recipe_id, r.title AS recipe "
             "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.visit_id = ANY($1) ORDER BY d.position", [v["id"] for v in visits])
+        tasted = await conn.fetch(
+            "SELECT d.id, d.name, d.rating, d.notes, d.recipe_id, r.title AS recipe "
+            "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.place_id = $1 ORDER BY lower(d.name), d.id", place_id)
         closed = await conn.fetch(
             "SELECT id, first_day, last_day FROM closed_days WHERE (osm_id = $1 OR place_id = $2) "
             "AND last_day >= current_date ORDER BY first_day, last_day", row["osm_id"], place_id)
@@ -337,6 +359,7 @@ async def get_place(place_id: UUID, household: CurrentHousehold):
     out["closed_days"] = [dict(c) for c in closed]
     # Can be asked for by hand: nothing in the register is linked to this place yet.
     out["can_check"] = bool(settings.business_url) and not known and row["lat"] is not None and not row["shared_by"]
+    out["dishes"] = [dict(d) for d in tasted]
     out["visits"] = [
         {**dict(v), "dishes": [{k: d[k] for k in ("id", "name", "rating", "price", "photo_id", "recipe_id", "recipe")}
                                for d in dishes if d["visit_id"] == v["id"]]}
@@ -356,6 +379,60 @@ async def update_place(place_id: UUID, body: PlaceBody, household: CurrentHouseh
         raise error(409, "place_exists") from None
     if not done:
         raise error(404, "not_found")
+
+
+class Opinion(BaseModel):
+    rating: Rating | None = None
+    notes: Annotated[str, Field(max_length=20000)] | None = None
+
+
+@router.patch("/{place_id}/opinion", status_code=204)
+async def give_opinion(place_id: UUID, body: Opinion, household: CurrentHousehold):
+    """Only what is sent changes. A score says that someone went there."""
+    async with household.tx() as conn:
+        done = await conn.fetchval(
+            "UPDATE place SET rating = CASE WHEN $3 THEN $4 ELSE rating END, notes = coalesce($5, notes), "
+            "status = CASE WHEN $4::float8 IS NULL THEN status ELSE 'visited' END, updated_at = now() "
+            "WHERE id = $1 AND household_id = $2 RETURNING id",
+            place_id, household.id, "rating" in body.model_fields_set, body.rating, body.notes)
+    if not done:
+        raise error(404, "not_found")
+
+
+class Tasted(BaseModel):
+    name: Name
+    rating: Rating | None = None
+    notes: text(2000) = ""
+
+
+@router.post("/{place_id}/dishes", status_code=201)
+async def add_dish(place_id: UUID, body: Tasted, household: CurrentHousehold):
+    async with household.tx() as conn:
+        if not await conn.fetchval("UPDATE place SET status = 'visited' WHERE id = $1 AND household_id = $2 RETURNING id",
+                                   place_id, household.id):
+            raise error(404, "not_found")
+        if await conn.fetchval("SELECT count(*) FROM dish WHERE place_id = $1", place_id) >= 200:
+            raise error(409, "too_many_dishes")
+        return {"id": await conn.fetchval(
+            "INSERT INTO dish (household_id, place_id, position, name, rating, notes) VALUES ($1, $2, 0, $3, $4, $5) RETURNING id",
+            household.id, place_id, body.name, body.rating, body.notes)}
+
+
+@router.put("/{place_id}/dishes/{dish_id}", status_code=204)
+async def update_dish(place_id: UUID, dish_id: UUID, body: Tasted, household: CurrentHousehold):
+    async with household.tx() as conn:
+        if not await conn.fetchval(
+            "UPDATE dish SET name = $4, rating = $5, notes = $6 WHERE id = $1 AND place_id = $2 AND household_id = $3 RETURNING id",
+            dish_id, place_id, household.id, body.name, body.rating, body.notes):
+            raise error(404, "not_found")
+
+
+@router.delete("/{place_id}/dishes/{dish_id}", status_code=204)
+async def delete_dish(place_id: UUID, dish_id: UUID, household: CurrentHousehold):
+    async with household.tx() as conn:
+        if not await conn.fetchval("DELETE FROM dish WHERE id = $1 AND place_id = $2 AND household_id = $3 RETURNING id",
+                                   dish_id, place_id, household.id):
+            raise error(404, "not_found")
 
 
 @router.delete("/{place_id}", status_code=204)
@@ -560,12 +637,21 @@ class DishRecipe(BaseModel):
 
 @visit_router.put("/{visit_id}/dishes/{dish_id}/recipe", status_code=204)
 async def link_recipe(visit_id: UUID, dish_id: UUID, body: DishRecipe, household: CurrentHousehold):
+    await _link(dish_id, "visit_id", visit_id, body, household)
+
+
+@router.put("/{place_id}/dishes/{dish_id}/recipe", status_code=204)
+async def link_place_recipe(place_id: UUID, dish_id: UUID, body: DishRecipe, household: CurrentHousehold):
+    await _link(dish_id, "place_id", place_id, body, household)
+
+
+async def _link(dish_id: UUID, column: Literal["visit_id", "place_id"], parent: UUID, body: DishRecipe, household: Household) -> None:
     """"Cook that dish": our recipe for something eaten outside."""
     try:
         async with household.tx() as conn:
             done = await conn.fetchval(
-                "UPDATE dish SET recipe_id = $4 WHERE id = $1 AND visit_id = $2 AND household_id = $3 RETURNING id",
-                dish_id, visit_id, household.id, body.recipe_id)
+                f"UPDATE dish SET recipe_id = $4 WHERE id = $1 AND {column} = $2 AND household_id = $3 RETURNING id",
+                dish_id, parent, household.id, body.recipe_id)
     except asyncpg.ForeignKeyViolationError:
         done = None  # a recipe that is not ours
     if not done:

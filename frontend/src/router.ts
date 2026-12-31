@@ -35,6 +35,7 @@ const router = createRouter({
     { path: '/places/new', component: () => import('./pages/PlaceEditPage.vue') },
     { path: '/places/discover', component: () => import('./pages/DiscoverPage.vue') },
     { path: '/places/import', component: () => import('./pages/PlaceImportPage.vue') },
+    { path: '/places/known/:kind(node|way|relation)/:number(\\d+)', component: () => import('./pages/KnownPlacePage.vue') },
     { path: '/places/:id', component: () => import('./pages/PlacePage.vue') },
     { path: '/places/:id/edit', component: () => import('./pages/PlaceEditPage.vue') },
     { path: '/places/:id/visit', component: () => import('./pages/VisitPage.vue') },

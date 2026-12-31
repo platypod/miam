@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Business, type Linked, type Place, type Visit } from '../api'
+import BackLink from '../BackLink.vue'
 import ClosedDays from '../ClosedDays.vue'
 import CookAgain from '../CookAgain.vue'
 import { cuisineName } from '../cuisines'
-import MapView from '../MapView.vue'
+import PlaceFacts from '../PlaceFacts.vue'
+import PlaceOpinion from '../PlaceOpinion.vue'
 import { active, here } from '../session'
 import StarRating from '../StarRating.vue'
 import { useAction } from '../useAction'
@@ -27,9 +29,9 @@ async function load() {
   }
 }
 onMounted(() => run(load))
+// Behind the person's back: what is on screen stays usable meanwhile.
+const reload = () => void load().catch(() => {})
 
-const pins = computed(() => (place.value?.lat != null ? [{ id: '', name: place.value.name, lat: place.value.lat, lon: place.value.lon!, strong: true }] : []))
-const google = computed(() => `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: [place.value?.name, place.value?.address].filter(Boolean).join(' ') })}`)
 // A date without a time is a day, whatever the phone's time zone.
 const day = (date: string) => new Date(`${date}T12:00:00`)
 const total = (v: Visit) => v.total ?? (v.dishes.some((x) => x.price !== null) ? v.dishes.reduce((sum, x) => sum + (x.price ?? 0), 0) : null)
@@ -45,7 +47,7 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
 </script>
 
 <template>
-  <p><RouterLink to="/places">‹ {{ $t('places.title') }}</RouterLink></p>
+  <BackLink to="/places" :label="$t('places.title')" />
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="place">
     <h1>{{ place.name }}</h1>
@@ -55,24 +57,9 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
       <div v-if="!place.shared_by" class="actions" style="margin: 8px 0 4px"><button class="quiet small" :disabled="busy" @click="stillOpen">{{ $t(place.alert.kind === 'renamed' ? 'closure.sameName' : 'closure.stillOpen') }}</button></div>
     </section>
     <p class="soft"><span v-if="place.favourite">♥ </span>{{ [$t(`places.${place.status}`), ...place.cuisine.map(cuisineName), ...place.tags].join(' · ') }} <StarRating v-if="place.rating" :model-value="place.rating" readonly /></p>
-    <p v-if="place.address">{{ place.address }}</p>
-    <p><strong>{{ $t(place.open === null ? 'places.hoursUnknown' : place.open ? 'places.openNow' : 'places.closedNow') }}</strong></p>
-    <details v-if="place.week" class="card">
-      <summary>{{ $t('places.hours') }}</summary>
-      <ul class="plain" style="list-style: none; padding: 0">
-        <li v-for="w in place.week" :key="w.date" class="line"><span>{{ d(day(w.date), 'weekday') }}</span><span>{{ w.spans.length ? w.spans.map((s) => s.join(' – ')).join(', ') : $t(w.exceptional ? 'closedDays.exceptional' : 'places.closedNow') }}</span></li>
-      </ul>
-      <p class="soft">{{ $t('places.hoursSource') }}</p>
-    </details>
-    <p v-else-if="place.opening_hours" class="soft">{{ place.opening_hours }}</p>
-    <div class="actions">
-      <a v-if="place.phone" class="button quiet" :href="`tel:${place.phone.replace(/[^+\d]/g, '')}`">{{ $t('places.call') }}</a>
-      <a v-if="place.website" class="button quiet" :href="place.website" target="_blank" rel="noopener noreferrer">{{ $t('places.website') }}</a>
-      <a class="button quiet" :href="google" target="_blank" rel="noopener noreferrer">{{ $t('places.google') }}</a>
-    </div>
+    <PlaceFacts :place="place"><PlaceOpinion v-if="!place.shared_by" :place="place" @changed="reload" /></PlaceFacts>
     <p v-if="place.source_url" class="soft"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ $t('places.source') }}</a></p>
-    <MapView v-if="pins.length" :pins="pins" style="height: 220px; margin-top: 12px" />
-    <p v-if="place.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ place.notes }}</p>
+    <p v-if="place.shared_by && place.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ place.notes }}</p>
     <ClosedDays :place="place" @changed="run(load)" />
 
     <div v-if="place.shared_by" class="actions">
@@ -81,24 +68,10 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
     </div>
     <template v-else>
       <div class="actions">
-        <RouterLink class="button" :to="`${path}/visit`">{{ $t('visits.add') }}</RouterLink>
-        <RouterLink class="button quiet" :to="{ path: '/week/add', query: { place: place.id } }">{{ $t('week.add') }}</RouterLink>
+        <RouterLink class="button" :to="{ path: '/week/add', query: { place: place.id } }">{{ $t('week.add') }}</RouterLink>
         <RouterLink class="button quiet" :to="`${path}/edit`">{{ $t(place.lat === null ? 'places.locate' : 'recipes.edit') }}</RouterLink>
         <button class="danger" :disabled="busy" @click="remove">{{ $t('common.delete') }}</button>
       </div>
-      <h2 v-if="place.visits.length">{{ $t('visits.title') }}</h2>
-      <article v-for="v in place.visits" :key="v.id" class="card" style="margin-bottom: 10px">
-        <div class="head" style="margin: 0"><strong>{{ d(day(v.visited_on), 'long') }}</strong><RouterLink :to="`${path}/visit?id=${v.id}`">{{ $t('recipes.edit') }}</RouterLink></div>
-        <p v-if="v.people.length" class="soft">{{ $t('visits.with', { names: v.people.join(', ') }) }}</p>
-        <p v-if="v.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ v.notes }}</p>
-        <div v-for="(x, i) in v.dishes" :key="i" class="dish">
-          <img v-if="x.photo_id" :src="`/api${here(`/photos/${x.photo_id}`)}`" :alt="x.name" loading="lazy" />
-          <span>{{ x.name }} <StarRating v-if="x.rating" :model-value="x.rating" readonly /></span>
-          <span v-if="x.price !== null" class="soft">{{ n(x.price, 'money') }}</span>
-          <CookAgain :dish="x" :visit="v.id" @changed="run(load)" />
-        </div>
-        <p v-if="total(v) !== null" class="soft">{{ $t('visits.sum', { sum: n(total(v)!, 'money') }) }}</p>
-      </article>
       <template v-if="place.can_check">
         <h2>{{ $t('closure.follow') }}</h2>
         <template v-if="!nearby"><p class="soft">{{ $t('closure.followHelp') }}</p><button class="quiet" :disabled="busy" @click="look">{{ $t('closure.look') }}</button></template>
@@ -108,6 +81,23 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
           <button class="quiet small" :disabled="busy" :aria-label="`${$t('closure.thisOne')} ${b.name}`" @click="choose(b)">{{ $t('closure.thisOne') }}</button>
         </li></ul>
       </template>
+      <details style="margin-top: 24px">
+        <summary>{{ $t('visits.title') }}<template v-if="place.visits.length"> ({{ place.visits.length }})</template></summary>
+        <p class="soft">{{ $t('visits.help') }}</p>
+      <article v-for="v in place.visits" :key="v.id" class="card" style="margin-bottom: 10px">
+        <div class="head" style="margin: 0"><strong>{{ d(day(v.visited_on), 'long') }}</strong><RouterLink :to="`${path}/visit?id=${v.id}`">{{ $t('recipes.edit') }}</RouterLink></div>
+        <p v-if="v.people.length" class="soft">{{ $t('visits.with', { names: v.people.join(', ') }) }}</p>
+        <p v-if="v.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ v.notes }}</p>
+        <div v-for="(x, i) in v.dishes" :key="i" class="dish">
+          <img v-if="x.photo_id" :src="`/api${here(`/photos/${x.photo_id}`)}`" :alt="x.name" loading="lazy" />
+          <span>{{ x.name }} <StarRating v-if="x.rating" :model-value="x.rating" readonly /></span>
+          <span v-if="x.price !== null" class="soft">{{ n(x.price, 'money') }}</span>
+          <CookAgain :dish="x" :path="`/visits/${v.id}/dishes/${x.id}`" @changed="run(load)" />
+        </div>
+        <p v-if="total(v) !== null" class="soft">{{ $t('visits.sum', { sum: n(total(v)!, 'money') }) }}</p>
+      </article>
+        <RouterLink class="button quiet" :to="`${path}/visit`">{{ $t('visits.add') }}</RouterLink>
+      </details>
       <h2>{{ $t('recipes.share') }}</h2>
       <p class="soft">{{ $t(links.length ? 'places.shareHelp' : 'recipes.shareNone') }}</p>
       <ul v-if="links.length" class="list">

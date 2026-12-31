@@ -3,8 +3,9 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api, type Address, type Found } from '../api'
+import { onReturn } from '../browsing'
 import { COMMON, cuisineName } from '../cuisines'
-import { keepPlace } from '../deciding'
+import { keepPlace, keptPlaces } from '../deciding'
 import MapView from '../MapView.vue'
 import { locate, position, setPosition, showDistance } from '../position'
 import { here } from '../session'
@@ -36,6 +37,7 @@ const findAddress = () => run(async () => {
 const choose = (a: Address) => { setPosition(a, a.label); addresses.value = []; where.value = ''; void load() }
 watch(filters, load)
 if (position.at) load()
+onReturn(() => { found.value?.forEach((p) => { p.place_id ??= keptPlaces.get(p.osm_id) ?? null }) }, load)
 
 const add = (p: Found) => run(async () => {
   p.place_id = await keepPlace(p)
@@ -44,7 +46,7 @@ const pins = computed(() => (found.value ?? []).map((p) => ({ id: p.osm_id, name
 function select(id: string) {
   const p = found.value?.find((f) => f.osm_id === id)
   if (p?.place_id) router.push(`/places/${p.place_id}`)
-  else { map.value = false; setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'center' })) }
+  else router.push(`/places/known/${id}`)
 }
 </script>
 
@@ -77,7 +79,7 @@ function select(id: string) {
     <MapView v-if="map" :pins="pins" :me="position.at" @select="select" />
     <ul v-if="found.length" class="list" style="margin-top: 12px">
       <li v-for="p in found" :id="p.osm_id" :key="p.osm_id">
-        <span>{{ p.name }}
+        <span><RouterLink :to="p.place_id ? `/places/${p.place_id}` : `/places/known/${p.osm_id}`">{{ p.name }}</RouterLink>
           <span class="soft block">{{ [showDistance(p.distance), $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), ...p.cuisine.slice(0, 3).map(cuisineName)].join(' · ') }}</span>
           <a v-if="p.website" class="soft" :href="p.website" target="_blank" rel="noopener noreferrer">{{ $t('places.website') }}</a>
         </span>

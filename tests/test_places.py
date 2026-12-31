@@ -350,3 +350,42 @@ def test_same_name():
     assert names.same_name("Café de la Gare", "Gare")
     assert not names.same_name("Chez Paul", "Chez Marie")
     assert not names.same_name("Le Bistrot", "Le Café")
+
+
+async def test_opinions(eater, app, provider):
+    """A score and a note, without a visit."""
+    browser, url, _ = eater
+    place = (await ok(browser.post(f"{url}/places", json={"name": "Zinc"})))["id"]
+    here = f"{url}/places/{place}"
+
+    async def got():
+        return await ok(browser.get(here))
+
+    await ok(browser.patch(f"{here}/opinion", json={"notes": "Conseillé par Ana"}))
+    p = await got()
+    assert (p["status"], p["rating"], p["notes"], p["dishes"]) == ("to_try", None, "Conseillé par Ana", [])
+    await ok(browser.patch(f"{here}/opinion", json={"rating": 4}))
+    p = await got()
+    assert (p["status"], p["rating"], p["notes"]) == ("visited", 4, "Conseillé par Ana")
+    await ok(browser.patch(f"{here}/opinion", json={"rating": None}))
+    assert ((await got())["rating"], (await got())["status"]) == (None, "visited")
+    assert (await browser.patch(f"{here}/opinion", json={"rating": 9})).status_code == 422
+
+    dish = (await ok(browser.post(f"{here}/dishes", json={"name": "Quenelle", "rating": 5, "notes": "Sauce Nantua"})))["id"]
+    recipe = await new_recipe(browser, url.split("/")[-1], "Quenelle maison")
+    await ok(browser.put(f"{here}/dishes/{dish}/recipe", json={"recipe_id": recipe}))
+    await ok(browser.put(f"{here}/dishes/{dish}", json={"name": "Quenelles", "rating": 3.5}))  # keeps its recipe
+    assert (await got())["dishes"] == [{"id": dish, "name": "Quenelles", "rating": 3.5, "notes": "", "recipe_id": recipe, "recipe": "Quenelle maison"}]
+    seen = (await ok(browser.get(f"{url}/recipes/{recipe}")))["dishes"]
+    assert [(d["name"], d["place"], d["visited_on"]) for d in seen] == [("Quenelles", "Zinc", None)]
+    await ok(browser.delete(f"{here}/dishes/{dish}"))
+    assert (await got())["dishes"] == []
+
+
+async def test_look_at_a_known_place(eater):
+    browser, url, _ = eater
+    seen = await ok(browser.get(f"{url}/places/known/way/3"))
+    assert (seen["name"], seen["open"], seen["week"], seen["vegan"], seen["place_id"]) == ("Chez Paulette", None, None, True, None)
+    place = (await ok(browser.post(f"{url}/places", json={"name": "Chez Paulette", "osm_id": "way/3", "lat": 45.83, "lon": 1.26})))["id"]
+    assert (await ok(browser.get(f"{url}/places/known/way/3")))["place_id"] == place
+    assert (await browser.get(f"{url}/places/known/node/404")).status_code == 404

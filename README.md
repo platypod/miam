@@ -39,7 +39,7 @@ Miam refuses to start if the second one could bypass household separation.
 ## How households work
 
 - Everything belongs to one household. A person can be in several.
-- **Invite a member**: they see everything in the household.
+- **Invite a member** (Settings, Household): they see and change everything in the household.
 - **Link another household**: nothing is visible until you share a recipe or a place
   with it.
   A share is read-only. The other household can keep its own copy, which stays after
@@ -84,8 +84,9 @@ whose link you give it.
   Share menu, or by tapping the map.
 - **Import** a Google Takeout file or a Mapstr export. You review the list first. Google's
   lists hold no positions, so those places are found by name: check the town.
-- **Visits** keep the date, who came, each dish with its rating, price and photo. Sharing a
-  place never shows its visits.
+- **Opinions**: a score and a note on a place or on one of its dishes, saved as you tap. Detailed
+  visits, with the date, people, prices and photos, are optional. Sharing a place shows its score
+  and note, never its dishes or visits.
 - **Cook that dish**: link a dish eaten outside to one of your recipes, or add one. It then
   comes up in the suggestions until you cook it.
 - **Closed days**: holidays, works, a bank holiday. Anyone adds them on a place, and it then
@@ -103,7 +104,7 @@ Discovery covers **France**. The places come from
 downloaded once a week. Addresses come from the French
 [Géoplateforme](https://geoservices.ign.fr/). No key is needed.
 
-**What leaves your server:** searches for an address, and the position of a place you save,
+**What leaves your server:** searches for an address, and the position of a place you open or save,
 go to the Géoplateforme. Map images are loaded by the browser from OpenStreetMap, which
 therefore sees the area you look at. The company register receives the numbers of the
 establishments you follow, and a place's position when you search for it there. The map server can be changed in `.env`, the

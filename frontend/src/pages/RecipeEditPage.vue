@@ -54,9 +54,9 @@ const save = () => run(async () => {
   if (id) await api('PUT', here(`/recipes/${id}`), body)
   const target = id ?? (await api<{ id: string }>('POST', here('/recipes'), body)).id
   // "Cook that dish": the new recipe is for something eaten outside.
-  const { visit, dish } = route.query
-  if (!id && visit && dish) {
-    await api('PUT', here(`/visits/${visit}/dishes/${dish}/recipe`), { recipe_id: target }).catch((e) => {
+  const dish = String(route.query.dish ?? '')
+  if (!id && /^\/(visits|places)\/[\w-]+\/dishes\/[\w-]+$/.test(dish)) {
+    await api('PUT', here(`${dish}/recipe`), { recipe_id: target }).catch((e) => {
       if (!(e instanceof ApiError)) throw e // the recipe is saved: the visit may have changed since
     })
   }

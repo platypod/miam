@@ -59,6 +59,12 @@ HOUSEHOLD_ROUTES = {
     ("PUT", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
     ("DELETE", "/api/h/{household_id}/places/{place_id}/shares/{other_id}"): None,
     ("POST", "/api/h/{household_id}/places/{place_id}/visits"): {"visited_on": "2026-01-01"},
+    ("GET", "/api/h/{household_id}/places/known/{kind}/{number}"): None,
+    ("PATCH", "/api/h/{household_id}/places/{place_id}/opinion"): {"rating": 1, "notes": "x"},
+    ("POST", "/api/h/{household_id}/places/{place_id}/dishes"): {"name": "x"},
+    ("PUT", "/api/h/{household_id}/places/{place_id}/dishes/{dish_id}"): {"name": "x"},
+    ("DELETE", "/api/h/{household_id}/places/{place_id}/dishes/{dish_id}"): None,
+    ("PUT", "/api/h/{household_id}/places/{place_id}/dishes/{dish_id}/recipe"): {"recipe_id": None},
     ("PUT", "/api/h/{household_id}/visits/{visit_id}"): {"visited_on": "2026-01-01"},
     ("DELETE", "/api/h/{household_id}/visits/{visit_id}"): None,
     ("PUT", "/api/h/{household_id}/visits/{visit_id}/dishes/{dish_id}/recipe"): {"recipe_id": None},
@@ -159,7 +165,7 @@ async def world(app, provider):
         "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
                 "place_id": place, "closed_id": closed, "visit_id": visit, "dish_id": dish, "photo_id": photo,
-                "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote, "public_id": str(uuid.uuid4()),
+                "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote, "public_id": str(uuid.uuid4()), "kind": "node", "number": "999999",
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
 

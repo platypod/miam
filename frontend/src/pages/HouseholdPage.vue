@@ -46,6 +46,7 @@ const rename = () => {
 </script>
 
 <template>
+  <p><RouterLink to="/settings">‹ {{ $t('nav.settings') }}</RouterLink></p>
   <div class="head">
     <h1>{{ active?.name }}</h1>
     <button v-if="owner" class="quiet small" @click="rename">{{ $t('household.rename') }}</button>
@@ -55,11 +56,10 @@ const rename = () => {
       <option v-for="h in session.households" :key="h.id" :value="h.id">{{ h.name }}</option>
     </select>
   </label>
-  <p><RouterLink to="/settings">{{ $t('nav.settings') }} ›</RouterLink></p>
-  <p><RouterLink to="/people">{{ $t('people.title') }} ›</RouterLink></p>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
 
   <h2>{{ $t('household.members') }}</h2>
+  <p class="soft">{{ $t('household.membersHelp') }}</p>
   <ul class="list">
     <li v-for="m in members" :key="m.id">
       <span>{{ m.name }} <span v-if="m.id === session.me?.id" class="soft">({{ $t('household.you') }})</span><br /><span class="soft">{{ $t(`household.${m.role}`) }}</span></span>
