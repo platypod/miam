@@ -24,6 +24,13 @@ export function locate(): Promise<void> {
   })
 }
 
+/** When the phone already agreed: no question asked. */
+export async function locateIfAllowed() {
+  if (position.at) return
+  const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null)
+  if (allowed?.state === 'granted') await locate().catch(() => {})
+}
+
 /** Metres. */
 export function distance(a: Point, b: Point): number {
   const rad = Math.PI / 180

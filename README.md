@@ -84,6 +84,9 @@ whose link you give it.
   Share menu, or by tapping the map.
 - **Import** a Google Takeout file or a Mapstr export. You review the list first. Google's
   lists hold no positions, so those places are found by name: check the town.
+- **Search by name**, nearest first, in Places and in Discover: for a restaurant someone
+  recommended. Add the town to look elsewhere. Distance, kind, cuisines, open now and vegetarian
+  or vegan filter both searches; Miam says when they hide a match.
 - **Opinions**: a score and a note on a place or on one of its dishes, saved as you tap. Detailed
   visits, with the date, people, prices and photos, are optional. Sharing a place shows its score
   and note, never its dishes or visits.

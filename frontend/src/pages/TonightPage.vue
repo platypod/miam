@@ -9,7 +9,7 @@ import ChipList from '../ChipList.vue'
 import { COMMON, cuisineName } from '../cuisines'
 import FoodPicker from '../FoodPicker.vue'
 import { asCandidate, isListed, keepPlace, keepRecipe, planned, keptPlaces, shortlist, toggle } from '../deciding'
-import { locate, position, showDistance } from '../position'
+import { locate, locateIfAllowed, position, showDistance } from '../position'
 import { duration, foodName, loadFoods } from '../recipe'
 import { active, here } from '../session'
 import { read, write } from '../store'
@@ -67,8 +67,7 @@ async function start() {
   if (!await run(async () => { people.value = await readPeople(); foods.value = await loadFoods() })) return
   // Already allowed: no need to ask again at each opening.
   if (filters.where !== 'home' && !position.at) {
-    const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null)
-    if (allowed?.state === 'granted') void locate().then(fresh, () => {}) // the ideas at home do not wait for it
+    void locateIfAllowed().then(() => { if (position.at) fresh() }) // the ideas at home do not wait for it
   }
   seen.value = []
   await again()

@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { PlaceSummary } from '../api'
+import { onReturn } from '../browsing'
 import { cuisineName } from '../cuisines'
 import MapView from '../MapView.vue'
+import PlaceSearch from '../PlaceSearch.vue'
 import { distance, position, showDistance } from '../position'
 import { plain, searchWords } from '../recipe'
 import { active, here } from '../session'
@@ -17,7 +19,9 @@ const places = ref<PlaceSummary[] | null>(null)
 const search = ref('')
 const filter = ref<'' | 'to_try' | 'visited' | 'favourite' | 'open'>('')
 const map = ref(false)
-onMounted(() => run(async () => { places.value = await cached<PlaceSummary[]>(here('/places')) }))
+const load = () => run(async () => { places.value = await cached<PlaceSummary[]>(here('/places')) })
+onMounted(load)
+onReturn(load, () => { search.value = ''; void load() })
 
 const far = (p: PlaceSummary) => (position.at && p.lat !== null ? distance(position.at, { lat: p.lat, lon: p.lon! }) : null)
 const found = computed(() => {
@@ -41,6 +45,7 @@ const lost = computed(() => found.value.length - pins.value.length)
     <RouterLink class="button quiet" to="/places/discover">{{ $t('discover.title') }}</RouterLink>
     <RouterLink class="button quiet" to="/places/import">{{ $t('placeImport.short') }}</RouterLink>
   </div>
+  <input v-model="search" type="search" maxlength="200" style="margin-bottom: 12px" :placeholder="$t('places.search')" :aria-label="$t('places.search')" />
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <p v-else-if="!places" class="soft">{{ $t('common.loading') }}</p>
   <p v-else-if="!places.length">{{ $t('places.empty') }}</p>
@@ -49,8 +54,7 @@ const lost = computed(() => found.value.length - pins.value.length)
       <strong>{{ $t('closure.title') }}</strong>
       <ul class="plain" style="margin: 4px 0"><li v-for="p in alerts" :key="p.id"><RouterLink :to="`/places/${p.id}`">{{ p.name }}</RouterLink> <span class="soft">{{ $t(`closure.short.${p.alert!.kind}`) }}</span></li></ul>
     </section>
-    <input v-model="search" type="search" :placeholder="$t('places.search')" :aria-label="$t('places.search')" />
-    <div class="chips">
+    <div class="chips" style="margin-top: 0">
       <button v-for="f in (['to_try', 'visited', 'favourite', 'open'] as const)" :key="f" class="small" :class="{ quiet: filter !== f }" :aria-pressed="filter === f" @click="filter = filter === f ? '' : f">{{ $t(`places.${f}`) }}</button>
       <button class="small" :class="{ quiet: !map }" :aria-pressed="map" @click="map = !map">{{ $t('places.map') }}</button>
     </div>
@@ -71,4 +75,5 @@ const lost = computed(() => found.value.length - pins.value.length)
       </li>
     </ul>
   </template>
+  <PlaceSearch :q="search" others @kept="load" />
 </template>

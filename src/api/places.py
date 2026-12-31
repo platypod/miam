@@ -126,25 +126,30 @@ async def create_place(body: PlaceBody, household: CurrentHousehold):
 FOUND = f"{osm.FIELDS}, {hours.CLOSED_OSM}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
 
 
+Cuisines = Annotated[list[Annotated[str, StringConstraints(max_length=40)]], Query(max_length=30)]
+Kind = Literal["", "restaurant", "fast_food", "cafe", "bar", "ice_cream"]
+FoodDiet = Literal["", "vegetarian", "vegan"]
+
+
+def _kinds(kind: str) -> list[str] | None:
+    return {"": None, "bar": ["bar", "pub", "biergarten"]}.get(kind, [kind])
+
+
 @router.get("/discover")
 async def discover(
     household: CurrentHousehold, lat: Latitude, lon: Longitude,
     radius: Annotated[int, Query(ge=100, le=20_000)] = 1500,
-    cuisine: Annotated[str, Query(max_length=40)] = "",
-    kind: Literal["", "restaurant", "fast_food", "cafe", "bar", "ice_cream"] = "",
-    diet: Literal["", "vegetarian", "vegan"] = "",
-    open_now: bool = False,
+    cuisine: Cuisines = [], kind: Kind = "", diet: FoodDiet = "", open_now: bool = False,
 ):
     """Food places around a point, nearest first."""
-    kinds = {"": None, "bar": ["bar", "pub", "biergarten"]}.get(kind, [kind])
     async with household.tx() as conn:
         rows = await conn.fetch(
             f"SELECT {FOUND}, {osm.DISTANCE} AS distance FROM osm_place o "
-            f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND ($5 = '' OR $5 = ANY(o.cuisine)) "
+            f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND (cardinality($5::text[]) = 0 OR o.cuisine && $5) "
             "AND ($6::text[] IS NULL OR o.kind = ANY($6)) "
             "AND ($7 = '' OR o.vegan OR ($7 = 'vegetarian' AND o.vegetarian)) "
             "ORDER BY distance LIMIT $8",
-            lat, lon, float(radius), household.id, cuisine, kinds, diet, 1500 if open_now else 150)
+            lat, lon, float(radius), household.id, [c for c in cuisine if c], _kinds(kind), diet, 1500 if open_now else 150)
     found = [_with_hours(r) for r in rows]
     return [r for r in found if r["open"]][:150] if open_now else found
 
@@ -152,12 +157,15 @@ async def discover(
 @router.get("/search")
 async def search(
     household: CurrentHousehold, q: Annotated[str, Query(min_length=2, max_length=200)],
-    lat: Latitude = 46.6, lon: Longitude = 2.5,
+    lat: Latitude = 46.6, lon: Longitude = 2.5, addresses: bool = True,
+    radius: Annotated[int | None, Query(ge=100, le=20_000)] = None,
+    cuisine: Cuisines = [], kind: Kind = "", diet: FoodDiet = "", open_now: bool = False,
 ):
-    """Known places by name, nearest first, and addresses. For "add a place"."""
+    """Known places by name, nearest first, and addresses. For "add a place".
+    `hidden`: the filters left some out."""
     words = [w for w in re.split(r"[\s%_\\]+", names.plain(q)) if w]  # no LIKE wildcards
     if not words:
-        return {"places": [], "addresses": []}
+        return {"places": [], "addresses": [], "hidden": False}
     # "le petit nice marseille": each word is in the name or the town.
     async with household.tx() as conn:
         rows = await conn.fetch(
@@ -165,9 +173,22 @@ async def search(
             "WHERE $3::float8 IS NOT NULL AND (SELECT bool_and(o.search LIKE '%' || w || '%' "
             "  OR lower(o.city) LIKE '%' || w || '%') FROM unnest($5::text[]) w) "
             "AND EXISTS (SELECT 1 FROM unnest($5::text[]) w WHERE o.search LIKE '%' || w || '%') "
-            "ORDER BY distance LIMIT 20",
+            "ORDER BY distance LIMIT 500",
             lat, lon, 0.0, household.id, words)
-    return {"places": [_with_hours(r) for r in rows], "addresses": await geocode.search(q)}
+    kinds, wanted, places, hidden = _kinds(kind), {c for c in cuisine if c}, [], False
+    for r in rows:
+        if ((radius and r["distance"] > radius) or (kinds and r["kind"] not in kinds) or (wanted and not wanted & set(r["cuisine"]))
+                or (diet and not (r["vegan"] or (diet == "vegetarian" and r["vegetarian"])))):
+            hidden = True
+            continue
+        place = _with_hours(r)
+        if open_now and not place["open"]:
+            hidden = True
+            continue
+        places.append(place)
+        if len(places) == 20:
+            break
+    return {"places": places, "hidden": hidden, "addresses": await geocode.search(q) if addresses else []}
 
 
 async def _known(conn: asyncpg.Connection, osm_id: str, household: Household) -> dict | None:

@@ -27,7 +27,7 @@ const fr = {
   photo: { add: 'Ajouter une photo', change: 'Changer la photo', remove: 'Retirer' },
   kinds: { restaurant: 'Restaurant', fast_food: 'Restauration rapide', cafe: 'Café', bar: 'Bar', ice_cream: 'Glacier', pub: 'Pub', biergarten: 'Brasserie en plein air', food_court: 'Espace de restauration' },
   places: {
-    title: 'Adresses', add: 'Ajouter une adresse', empty: "Aucune adresse pour le moment. Découvrez ce qu'il y a autour de vous, ou importez vos listes.", search: 'Nom, ville, cuisine ou étiquette', noMatch: 'Aucune adresse ne correspond.', map: 'Carte',
+    title: 'Adresses', add: 'Ajouter une adresse', empty: "Aucune adresse pour le moment. Découvrez ce qu'il y a autour de vous, ou importez vos listes.", search: 'Nom d’un restaurant, ville, étiquette', noMatch: 'Aucune adresse ne correspond.', map: 'Carte',
     to_try: 'À essayer', visited: 'Déjà visitée', favourite: 'Favorites', open: 'Ouvert maintenant', openNow: 'Ouvert', closedNow: 'Fermé', hoursUnknown: 'Horaires inconnus', hours: 'Horaires des 7 prochains jours', hoursSource: 'Selon OpenStreetMap. Appelez en cas de doute.',
     takeaway: 'À emporter', moreOnMaps: 'Photos, menu et avis : voir le site du restaurant ou Google Maps.',
     locate: 'À situer sur la carte', notOnMap: '{n} adresse à situer sur la carte. | {n} adresses à situer sur la carte.', call: 'Appeler', website: 'Site web', google: 'Google Maps', source: "Lien d'origine", phone: 'Téléphone', address: 'Adresse', cuisine: 'Cuisine', addCuisine: 'Ajouter…',
@@ -47,6 +47,7 @@ const fr = {
     title: 'Découvrir', aroundMe: 'Autour de moi', orAddress: 'Ou autour de', around: 'Autour de : {where}', aroundYou: 'Autour de votre position', radius: 'Distance', kind: 'Type', all: 'Tous', vegetarian: 'Végétarien', vegan: 'Végan', count: 'Aucun lieu. | {n} lieu. | {n} lieux.',
     partial: "Les lieux dont l'information manque ne sont pas affichés.", keep: 'Enregistrer', saved: 'Enregistrée', source: 'Données :',
   },
+  placeSearch: { name: 'Nom du restaurant', title: 'Résultats', others: 'Autres restaurants', nearest: 'Du plus proche au plus loin. Ajoutez la ville pour chercher ailleurs.', everywhere: 'Dans toute la France. Ajoutez la ville pour préciser.', anyDistance: 'Toutes', hidden: 'Les filtres masquent des résultats.', noFilter: 'Retirer les filtres', missing: 'Introuvable ?', byHand: 'Ajouter avec une adresse, un lien ou à la main' },
   placeImport: {
     short: 'Importer', title: 'Importer mes adresses', how: 'Où trouver ces fichiers ?', google: "Google : sur takeout.google.com, choisissez « Enregistré » et « Maps (vos adresses) », puis envoyez ici le fichier .zip.", mapstr: 'Mapstr : Profil, Réglages, Exporter mes données. Envoyez ensemble les deux fichiers reçus par e-mail (CSV et GeoJSON).',
     files: 'Fichiers', read: 'Lire', near: "Les listes de Google ne contiennent pas les positions. Pour mieux retrouver les lieux, indiquez d'abord votre position dans", sure: 'Reconnues', sureHelp: 'Le nom et la position correspondent à un lieu connu.', guessed: 'Trouvées par le nom', guessedHelp: 'Vérifiez la ville : un autre lieu peut porter le même nom.',
@@ -174,7 +175,7 @@ const en: typeof fr = {
   photo: { add: 'Add a photo', change: 'Change the photo', remove: 'Remove' },
   kinds: { restaurant: 'Restaurant', fast_food: 'Fast food', cafe: 'Café', bar: 'Bar', ice_cream: 'Ice cream', pub: 'Pub', biergarten: 'Beer garden', food_court: 'Food court' },
   places: {
-    title: 'Places', add: 'Add a place', empty: 'No places yet. Discover what is around you, or import your lists.', search: 'Name, town, cuisine or tag', noMatch: 'No place matches.', map: 'Map',
+    title: 'Places', add: 'Add a place', empty: 'No places yet. Discover what is around you, or import your lists.', search: 'Name of a restaurant, town, tag', noMatch: 'No place matches.', map: 'Map',
     to_try: 'To try', visited: 'Visited', favourite: 'Favourites', open: 'Open now', openNow: 'Open', closedNow: 'Closed', hoursUnknown: 'Hours unknown', hours: 'Hours for the next 7 days', hoursSource: 'From OpenStreetMap. Call if in doubt.',
     takeaway: 'Takeaway', moreOnMaps: 'Photos, menu and reviews: see the restaurant’s site or Google Maps.',
     locate: 'Put it on the map', notOnMap: '{n} place is not on the map yet. | {n} places are not on the map yet.', call: 'Call', website: 'Website', google: 'Google Maps', source: 'Original link', phone: 'Phone', address: 'Address', cuisine: 'Cuisine', addCuisine: 'Add…',
@@ -194,6 +195,7 @@ const en: typeof fr = {
     title: 'Discover', aroundMe: 'Around me', orAddress: 'Or around', around: 'Around: {where}', aroundYou: 'Around your position', radius: 'Distance', kind: 'Type', all: 'All', vegetarian: 'Vegetarian', vegan: 'Vegan', count: 'No places. | {n} place. | {n} places.',
     partial: 'Places with that information missing are not shown.', keep: 'Keep', saved: 'Saved', source: 'Data:',
   },
+  placeSearch: { name: 'Name of the restaurant', title: 'Results', others: 'Other restaurants', nearest: 'Nearest first. Add the town to search elsewhere.', everywhere: 'All over France. Add the town to narrow it down.', anyDistance: 'Any', hidden: 'The filters hide some results.', noFilter: 'Remove the filters', missing: 'Not found?', byHand: 'Add it with an address, a link or by hand' },
   placeImport: {
     short: 'Import', title: 'Import my places', how: 'Where do I find these files?', google: 'Google: on takeout.google.com, choose “Saved” and “Maps (your places)”, then send the .zip file here.', mapstr: 'Mapstr: Profile, Settings, Export my data. Send both files you get by email together (CSV and GeoJSON).',
     files: 'Files', read: 'Read', near: 'Google lists do not hold positions. To find places better, first say where you are in', sure: 'Recognised', sureHelp: 'The name and position match a known place.', guessed: 'Found by name', guessedHelp: 'Check the town: another place may have the same name.',

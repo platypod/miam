@@ -389,3 +389,31 @@ async def test_look_at_a_known_place(eater):
     place = (await ok(browser.post(f"{url}/places", json={"name": "Chez Paulette", "osm_id": "way/3", "lat": 45.83, "lon": 1.26})))["id"]
     assert (await ok(browser.get(f"{url}/places/known/way/3")))["place_id"] == place
     assert (await browser.get(f"{url}/places/known/node/404")).status_code == 404
+
+
+async def test_search_without_addresses(eater, monkeypatch):
+    browser, url, _ = eater
+
+    async def never(*_):
+        raise AssertionError("nothing typed here goes to the address service")
+
+    monkeypatch.setattr(api.places.geocode, "search", never)
+    found = await ok(browser.get(f"{url}/places/search", params={"q": "paulette", "lat": 45.83, "lon": 1.26, "addresses": False}))
+    assert [p["city"] for p in found["places"]] == ["Limoges", "Lyon"] and found["addresses"] == []
+
+
+async def test_search_with_filters(eater):
+    browser, url, _ = eater
+
+    async def look(**params):
+        got = await ok(browser.get(f"{url}/places/search", params={"q": "paulette", "lat": 45.83, "lon": 1.26, "addresses": False, **params}))
+        return [p["city"] for p in got["places"]], got["hidden"]
+
+    assert await look() == (["Limoges", "Lyon"], False)
+    assert await look(radius=5000) == (["Limoges"], True)
+    assert await look(cuisine=["french", "japanese"]) == (["Lyon"], True)
+    assert await look(diet="vegetarian") == (["Limoges"], True)
+    assert await look(open_now=True) == ([], True)  # one closed, one unknown
+    assert await look(kind="bar") == ([], True)
+    both = await ok(browser.get(f"{url}/places/discover", params={"lat": 45.76, "lon": 4.835, "radius": 3000, "cuisine": ["burger", "regional"]}))
+    assert [p["name"] for p in both] == ["Le Petit Zinc", "Burger Un"]
