@@ -19,6 +19,7 @@ import names
 import osm
 import place_import
 import place_links
+import site_checks
 from api import sharing
 from api.deps import CurrentAccount, CurrentHousehold, Household, error
 from api.recipes import Tag, Url, import_limit
@@ -84,7 +85,7 @@ INSERT = (f"INSERT INTO place (household_id, created_by, {', '.join(COLUMNS)}) V
 SELECT = """
     SELECT p.id, p.name, p.osm_id, p.lat, p.lon, p.address, p.cuisine, p.status, p.favourite, p.rating, p.tags,
            coalesce(nullif(o.opening_hours, ''), p.opening_hours) AS opening_hours,
-           CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by, """ + hours.CLOSED_PLACE + """ {more}
+           CASE WHEN p.household_id <> $1 THEN h.name END AS shared_by, """ + hours.WANTED_PLACE + """ {more}
     FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id LEFT JOIN household h ON h.id = p.household_id
 """ + closures.JOIN + " "
 
@@ -97,9 +98,11 @@ def _values(body: PlaceBody) -> tuple:
 
 def _with_hours(row) -> dict:
     out = dict(row)
-    closed = out.pop("closed_days")
-    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=closed)
-    out["maybe_closed"] = [] if out["open"] is False else habits.maybe(closed, hours.service_day(out["lat"], out["lon"], None))
+    closed, announced, site = out.pop("closed_days"), out.pop("announced"), out.pop("site")
+    today = hours.service_day(out["lat"], out["lon"], None)
+    out["open"] = hours.is_open(hours.with_site(out["opening_hours"], site), out["lat"], out["lon"], closed=closed)
+    out["maybe_closed"] = [] if out["open"] is False else habits.maybe(closed, today)
+    out["announced"] = out["open"] is not False and hours.covers(today, announced)
     return out
 
 
@@ -108,11 +111,18 @@ async def _closed(conn: asyncpg.Connection, osm_id: str | None, place_id: UUID |
                             "ORDER BY first_day, last_day", osm_id, place_id)
 
 
-def _with_closed(out: dict, closed: list[asyncpg.Record]) -> dict:
-    """To come, past, and what the past lets us expect."""
-    today, days = date.today(), [(c["first_day"], c["last_day"]) for c in closed]
-    out = _with_hours({**out, "closed_days": days})
-    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=days)
+async def _with_closed(conn: asyncpg.Connection, row: dict, place_id: UUID | None, url: str | None) -> dict:
+    """In full: closed days to come and past, what the past lets us expect, what the website says."""
+    closed = await _closed(conn, row["osm_id"], place_id)
+    notices = await conn.fetch("SELECT id, first_day, last_day, quote, sure FROM site_notice WHERE url = $1 AND NOT dismissed "
+                               "AND last_day >= current_date ORDER BY first_day", url)
+    today, days, text = date.today(), row["closed_days"], hours.with_site(row["opening_hours"], row["site"])
+    out = _with_hours(row)
+    out["week"] = hours.week(text, out["lat"], out["lon"], closed=days)
+    out["site_hours"] = bool(row["site"] and row["site"][0] and not row["opening_hours"])
+    out["site_due"] = await site_checks.due(conn, url)
+    # Once people typed it in, there is nothing left to confirm.
+    out["site_notices"] = [dict(n) for n in notices if n["sure"] or not any(c["first_day"] <= n["first_day"] and n["last_day"] <= c["last_day"] for c in closed)]
     out["closed_days"] = [dict(c) for c in closed if c["last_day"] >= today]
     out["past_closed"] = [dict(c) for c in reversed(closed) if c["last_day"] < today]
     out["closed_guesses"] = habits.guesses(days, today)
@@ -142,7 +152,7 @@ async def create_place(body: PlaceBody, household: CurrentHousehold):
 
 # ------------------------------------------------------------------ finding
 
-FOUND = f"{osm.FIELDS}, {hours.CLOSED_OSM}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
+FOUND = f"{osm.FIELDS}, {hours.WANTED_OSM}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $4) AS place_id"
 
 
 Cuisines = Annotated[list[Annotated[str, StringConstraints(max_length=40)]], Query(max_length=30)]
@@ -212,7 +222,7 @@ async def search(
 
 async def _known(conn: asyncpg.Connection, osm_id: str, household: Household) -> dict | None:
     row = await conn.fetchrow(
-        f"SELECT {osm.FIELDS}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $2) AS place_id "
+        f"SELECT {osm.FIELDS}, {hours.WANTED_OSM}, (SELECT p.id FROM place p WHERE p.osm_id = o.id AND p.household_id = $2) AS place_id "
         "FROM osm_place o WHERE o.id = $1", osm_id, household.id)
     return dict(row) if row else None
 
@@ -226,10 +236,20 @@ async def known_place(kind: Literal["node", "way", "relation"], number: Annotate
         out = await _known(conn, osm_id, household)
         if not out:
             raise error(404, "not_found")
-        closed = await _closed(conn, osm_id, None)
-    out = _with_closed(out, closed)
+        out = await _with_closed(conn, out, None, out["website"] or None)
     out["address"] = await geocode.address_at(out["lat"], out["lon"]) or out["city"]
     return out
+
+
+@router.post("/known/{kind}/{number}/site")
+async def read_known_site(kind: Literal["node", "way", "relation"], number: Annotated[int, Path(ge=1, lt=10**19)],
+                          household: CurrentHousehold):
+    async with household.tx() as conn:
+        row = await conn.fetchrow("SELECT website FROM osm_place WHERE id = $1", f"{kind}/{number}")
+        if not row:
+            raise error(404, "not_found")
+        due = await site_checks.due(conn, row["website"])
+    return {"read": due and await site_checks.check(row["website"])}
 
 
 class LinkBody(BaseModel):
@@ -269,6 +289,8 @@ async def read_link(body: LinkBody, household: CurrentHousehold):
             if len(same) == 1:  # a chain's site says nothing about which one
                 known = await _known(conn, same[0]["id"], household)
     draft = {"name": found.get("name") or title, "lat": found.get("lat"), "lon": found.get("lon"), **(known or {})}
+    for inner in ("closed_days", "announced", "site"):
+        draft.pop(inner, None)
     if not draft["name"] and draft["lat"] is None:
         raise error(422, "link_no_place")
     draft["address"] = await geocode.address_at(draft["lat"], draft["lon"]) if draft["lat"] is not None else ""
@@ -371,7 +393,7 @@ async def import_places(body: ImportPlaces, household: CurrentHousehold):
 async def get_place(place_id: UUID, household: CurrentHousehold):
     async with household.tx() as conn:
         row = await conn.fetchrow(
-            SELECT.format(more=", p.notes, p.phone, p.website, p.source_url, p.siret" + closures.FIELDS) + "WHERE p.id = $2",
+            SELECT.format(more=", p.notes, p.phone, p.website, p.source_url, p.siret, place_site(p.website, p.osm_id) AS site_url" + closures.FIELDS) + "WHERE p.id = $2",
             household.id, place_id)
         if not row:
             raise error(404, "not_found")
@@ -387,8 +409,8 @@ async def get_place(place_id: UUID, household: CurrentHousehold):
         tasted = await conn.fetch(
             "SELECT d.id, d.name, d.rating, d.notes, d.recipe_id, r.title AS recipe "
             "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.place_id = $1 ORDER BY lower(d.name), d.id", place_id)
-        closed = await _closed(conn, row["osm_id"], place_id)
-    out = _with_closed(dict(row), closed)
+        out = await _with_closed(conn, dict(row), place_id, row["site_url"])
+    out.pop("site_url")
     # Can be asked for by hand: nothing in the register is linked to this place yet.
     out["can_check"] = bool(settings.business_url) and not known and row["lat"] is not None and not row["shared_by"]
     out["dishes"] = [dict(d) for d in tasted]
@@ -537,6 +559,26 @@ async def delete_closed_days(place_id: UUID, closed_id: UUID, household: Current
         osm_id, _ = await _public_id(conn, place_id)
         if not await conn.fetchval("DELETE FROM closed_days WHERE id = $1 AND (osm_id = $2 OR place_id = $3) RETURNING id",
                                    closed_id, osm_id, place_id):
+            raise error(404, "not_found")
+
+
+@router.post("/{place_id}/site")
+async def read_site(place_id: UUID, household: CurrentHousehold):
+    """Read its website now. Once a day at most, whoever asks."""
+    async with household.tx() as conn:
+        row = await conn.fetchrow("SELECT place_site(website, osm_id) AS url FROM place WHERE id = $1", place_id)
+        if not row:
+            raise error(404, "not_found")
+        due = await site_checks.due(conn, row["url"])
+    return {"read": due and await site_checks.check(row["url"])}
+
+
+@router.delete("/{place_id}/site-notices/{notice_id}", status_code=204)
+async def dismiss_notice(place_id: UUID, notice_id: UUID, household: CurrentHousehold):
+    """Misread, or no longer true: gone for everyone."""
+    async with household.tx() as conn:
+        if not await conn.fetchval("UPDATE site_notice n SET dismissed = true FROM place p WHERE n.id = $1 AND p.id = $2 "
+                                   "AND n.url = place_site(p.website, p.osm_id) RETURNING n.id", notice_id, place_id):
             raise error(404, "not_found")
 
 

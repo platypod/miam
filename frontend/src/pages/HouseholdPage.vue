@@ -2,8 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { api, type Invitation, type Linked, type Member } from '../api'
+import { api, type Address, type Invitation, type Linked, type Member } from '../api'
 import InviteLink from '../InviteLink.vue'
+import { ask } from '../position'
 import { active, here, refresh, session, switchTo } from '../session'
 import { useAction } from '../useAction'
 
@@ -25,6 +26,20 @@ async function load() {
 onMounted(() => run(load))
 
 const act = (method: string, path: string, body?: unknown) => run(async () => { await api(method, here(path), body); await load() })
+const where = ref('')
+const addresses = ref<Address[]>([])
+const findAddress = () => run(async () => {
+  addresses.value = (await api<{ addresses: Address[] }>('GET', here(`/places/search?q=${encodeURIComponent(where.value)}`))).addresses
+  if (!addresses.value.length) error.value = t('errors.address_not_found')
+})
+const setHome = (a: Omit<Address, 'label'> & { label?: string }) => run(async () => {
+  await api('PUT', here('/home'), a)
+  addresses.value = []
+  where.value = ''
+  await refresh()
+})
+const homeHere = async () => { try { await setHome(await ask()) } catch (e) { error.value = t(`errors.${e}`) } }
+const forgetHome = () => run(async () => { await api('DELETE', here('/home')); await refresh() })
 const invite = (kind: 'member' | 'link') => run(async () => {
   link.value[kind] = (await api<{ url: string }>('POST', here('/invitations'), { kind })).url
   await load()
@@ -57,6 +72,14 @@ const rename = () => {
     </select>
   </label>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+  <h2>{{ $t('home.title') }}</h2>
+  <p class="soft">{{ $t('home.help') }}</p>
+  <p v-if="active?.home">{{ active.home.label }} <button class="danger small" :disabled="busy" @click="forgetHome">{{ $t('household.remove') }}</button></p>
+  <form @submit.prevent="findAddress"><label>{{ $t(active?.home ? 'home.change' : 'home.address') }}<input v-model="where" type="search" required minlength="3" maxlength="200" enterkeyhint="search" /></label>
+    <div class="actions"><button :disabled="busy">{{ $t('home.find') }}</button><button type="button" class="quiet" :disabled="busy" @click="homeHere">{{ $t('home.here') }}</button></div>
+  </form>
+  <div v-if="addresses.length" class="actions"><button v-for="a in addresses" :key="a.label" class="quiet small" :disabled="busy" @click="setHome(a)">{{ a.label }}</button></div>
 
   <h2>{{ $t('household.members') }}</h2>
   <p class="soft">{{ $t('household.membersHelp') }}</p>

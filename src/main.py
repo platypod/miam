@@ -15,6 +15,7 @@ import closures
 import db
 import osm
 import public_recipes
+import site_checks
 from api import auth, discover, households, people, photos, places, recipes, tonight, votes, week
 from api.deps import current_account
 from config import settings
@@ -49,7 +50,7 @@ async def lifespan(_: FastAPI):
     if await auth.setup_required():
         log.warning("No account yet. Open %s and use setup code: %s", settings.public_url, auth.setup_code)
     refreshers = [asyncio.create_task(osm.keep_fresh()), asyncio.create_task(closures.keep_fresh()),
-                  asyncio.create_task(public_recipes.keep_fresh())]
+                  asyncio.create_task(public_recipes.keep_fresh()), asyncio.create_task(site_checks.keep_fresh())]
     yield
     for refresher in refreshers:
         refresher.cancel()

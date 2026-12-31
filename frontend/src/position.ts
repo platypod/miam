@@ -1,32 +1,47 @@
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { i18n } from './i18n'
+import { active } from './session'
 
 export interface Point { lat: number; lon: number }
 
 // Kept for the tab only. Sent to Miam's own server to search around it, never stored there.
 const KEY = 'miam.position'
-export const position = reactive<{ at: Point | null; label: string }>(JSON.parse(sessionStorage.getItem(KEY) ?? '{"at":null,"label":""}'))
+const own = reactive<{ at: Point | null; label: string }>(JSON.parse(sessionStorage.getItem(KEY) ?? '{"at":null,"label":""}'))
+const home = computed(() => active.value?.home ?? null)
+/** Where to search around: the phone or the address just chosen (`own`), else the household. */
+export const position = reactive({
+  own: computed(() => own.at !== null),
+  at: computed<Point | null>(() => own.at ?? (home.value && { lat: home.value.lat, lon: home.value.lon })),
+  label: computed(() => (own.at ? own.label : home.value?.label ?? '')),
+})
 
 export function setPosition(at: Point, label = '') {
-  Object.assign(position, { at: { lat: at.lat, lon: at.lon }, label })
-  sessionStorage.setItem(KEY, JSON.stringify(position))
+  Object.assign(own, { at: { lat: at.lat, lon: at.lon }, label })
+  sessionStorage.setItem(KEY, JSON.stringify(own))
+}
+/** Back to the household. */
+export function forgetPosition() {
+  Object.assign(own, { at: null, label: '' })
+  sessionStorage.removeItem(KEY)
 }
 
 /** Asks the phone. Fails with 'position_refused' or 'position_unknown'. */
-export function locate(): Promise<void> {
+export function ask(): Promise<Point> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject('position_unknown')
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { setPosition({ lat: coords.latitude, lon: coords.longitude }); resolve() },
+      ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude }),
       (e) => reject(e.code === e.PERMISSION_DENIED ? 'position_refused' : 'position_unknown'),
       { timeout: 15_000, maximumAge: 60_000 },
     )
   })
 }
 
+export const locate = async () => setPosition(await ask())
+
 /** When the phone already agreed: no question asked. */
 export async function locateIfAllowed() {
-  if (position.at) return
+  if (own.at) return
   const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null)
   if (allowed?.state === 'granted') await locate().catch(() => {})
 }

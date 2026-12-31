@@ -25,6 +25,7 @@ services:
       PLACES_URL:
       GEOCODER_URL:
       BUSINESS_URL:
+      READ_SITES:
     volumes:
       - data:/data
     # The app writes its photos, and temporary files. Nothing else.

@@ -2,7 +2,7 @@
 
 export type Meal = 'lunch' | 'dinner'
 export type Kind = 'recipe' | 'leftover' | 'place' | 'text'
-export interface Entry { id: string; day: string; meal: Meal; kind: Kind; recipe_id: string | null; place_id: string | null; title: string; servings: number | null; scalable: boolean; listed: boolean; cooked: boolean; stock_id: string | null; closed?: boolean; maybe_closed?: number[] }
+export interface Entry { id: string; day: string; meal: Meal; kind: Kind; recipe_id: string | null; place_id: string | null; title: string; servings: number | null; scalable: boolean; listed: boolean; cooked: boolean; stock_id: string | null; closed?: boolean; maybe_closed?: number[]; announced?: boolean }
 export interface Amount { quantity: number; unit: string | null }
 export interface Item { id: string; name: string; food: string | null; aisle: string; done: boolean; amounts: Amount[]; meals: string[] }
 export type Place = 'fridge' | 'freezer' | 'pantry'

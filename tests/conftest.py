@@ -40,6 +40,7 @@ environ.update(
     RECIPE_SOURCES="",
     GEOCODER_URL="",
     BUSINESS_URL="",
+    READ_SITES="false",
     DATA_DIR=tempfile.mkdtemp(prefix="miam-test-"),
 )
 

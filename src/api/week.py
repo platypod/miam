@@ -156,14 +156,21 @@ async def _lock(conn: asyncpg.Connection, household: Household) -> None:
 # ------------------------------------------------------------------- state
 
 
+def _with_closed(entry: asyncpg.Record) -> dict:
+    out = dict(entry)
+    closed, announced, _ = out.pop("closed_days"), out.pop("announced"), out.pop("site")
+    out["closed"] = hours.covers(entry["day"], closed)
+    out["announced"] = not out["closed"] and hours.covers(entry["day"], announced)
+    out["maybe_closed"] = [] if out["closed"] or out["announced"] else habits.maybe(closed, entry["day"])
+    return out
+
+
 async def _state(conn: asyncpg.Connection, household: Household) -> dict:
     # Row-level security hides a recipe that is no longer shared with us: only its title stays.
     entries = await conn.fetch(
         "SELECT e.id, e.day, e.meal, e.kind, r.id AS recipe_id, p.id AS place_id, "
         "       coalesce(r.title, p.name, e.title) AS title, coalesce(e.servings, r.servings) AS servings, "
-        "       r.servings IS NOT NULL AS scalable, e.listed, e.cooked, e.stock_id, "
-        "       EXISTS (SELECT 1 FROM closed_days c WHERE (c.osm_id = p.osm_id OR c.place_id = p.id) "
-        "               AND e.day BETWEEN c.first_day AND c.last_day) AS closed, " + hours.CLOSED_PLACE + " "
+        "       r.servings IS NOT NULL AS scalable, e.listed, e.cooked, e.stock_id, " + hours.WANTED_PLACE + " "
         "FROM plan_entry e LEFT JOIN recipe r ON r.id = e.recipe_id LEFT JOIN place p ON p.id = e.place_id "
         "WHERE e.household_id = $1 AND e.day >= current_date - $2::int ORDER BY e.day, e.created_at, e.id",
         household.id, PAST_DAYS,
@@ -192,8 +199,7 @@ async def _state(conn: asyncpg.Connection, household: Household) -> dict:
     return {
         "usual": [dict(u) for u in usual],
         "stock": [dict(s) for s in stock],
-        "entries": [{**{k: v for k, v in e.items() if k != "closed_days"},
-                     "maybe_closed": [] if e["closed"] else habits.maybe(e["closed_days"], e["day"])} for e in entries],
+        "entries": [_with_closed(e) for e in entries],
         "items": [
             {**dict(i),
              "amounts": shopping.total((n["quantity"], n["unit"]) for n in needs.get(i["id"], ())),

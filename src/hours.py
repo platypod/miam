@@ -9,13 +9,29 @@ from opening_hours import OpeningHours, State
 
 UTC = ZoneInfo("UTC")  # the library wants a named zone
 
-# The days people said a place is closed: [[first, last], ...], over what the usual hours say.
-# With the last years: see habits.py.
-# {osm} and {place} are SQL: its OpenStreetMap number and its own id.
-_CLOSED = ("ARRAY(SELECT ARRAY[c.first_day, c.last_day] FROM closed_days c WHERE (c.osm_id = {osm} OR c.place_id = {place}) "
-           "AND c.last_day >= current_date - 1100 ORDER BY c.first_day) AS closed_days")
-CLOSED_PLACE = _CLOSED.format(osm="p.osm_id", place="p.id")
-CLOSED_OSM = _CLOSED.format(osm="o.id", place="NULL::uuid")
+# What a place's hours depend on, besides `opening_hours`. {osm}, {place} and {url} are SQL: its
+# OpenStreetMap number, its own id, its website.
+# closed_days: [[first, last], ...] typed in by people or given as data by its website, with the
+#   last years (see habits.py). They win over the usual hours.
+# announced: the same, read in a sentence of its website: told, never counted as closed.
+# site: [usual hours, special days] according to its website (see sites.py).
+_WANTED = """
+    ARRAY(SELECT ARRAY[x.first_day, x.last_day] FROM (
+        SELECT c.first_day, c.last_day FROM closed_days c WHERE c.osm_id = {osm} OR c.place_id = {place}
+        UNION SELECT n.first_day, n.last_day FROM site_notice n WHERE n.url = {url} AND n.sure AND NOT n.dismissed) x
+        WHERE x.last_day >= current_date - 1100 ORDER BY 1) AS closed_days,
+    ARRAY(SELECT ARRAY[n.first_day, n.last_day] FROM site_notice n
+        WHERE n.url = {url} AND NOT n.sure AND NOT n.dismissed AND n.last_day >= current_date - 1) AS announced,
+    (SELECT ARRAY[s.hours, s.special] FROM site s WHERE s.url = {url} AND s.read_at > now() - interval '60 days') AS site"""
+WANTED_PLACE = _WANTED.format(osm="p.osm_id", place="p.id", url="place_site(p.website, p.osm_id)")
+WANTED_OSM = _WANTED.format(osm="o.id", place="NULL::uuid", url="o.website")
+
+
+def with_site(text: str, site) -> str:
+    """The hours we have, else those of its website, and its special days over them."""
+    usual, special = site or ("", "")
+    text = text or usual
+    return f"{text}; {special}" if text and special else text
 
 
 def _now(at: datetime | None) -> datetime:
@@ -31,7 +47,7 @@ def _parse(text: str, lat: float | None, lon: float | None) -> OpeningHours | No
         return None
 
 
-def _on(day: date, closed) -> bool:
+def covers(day: date, closed) -> bool:
     return any(first <= day <= last for first, last in closed)
 
 
@@ -49,8 +65,8 @@ def service_day(lat: float | None, lon: float | None, at: datetime | None) -> da
 
 
 def is_open(text: str, lat: float | None, lon: float | None, at: datetime | None = None, closed=()) -> bool | None:
-    """None when we do not know. Never a guess. `closed`: see CLOSED_PLACE."""
-    if closed and _on(service_day(lat, lon, at), closed):
+    """None when we do not know. Never a guess. `closed`: see WANTED_PLACE."""
+    if closed and covers(service_day(lat, lon, at), closed):
         return False
     if not text or lat is None or not (hours := _parse(text, lat, lon)):
         return None
@@ -89,6 +105,6 @@ def week(text: str, lat: float | None, lon: float | None, at: datetime | None = 
             else:
                 until = end.strftime("%H:%M")  # may be after midnight: 19:00-02:00
             spans.append([opens.strftime("%H:%M"), until])
-        exceptional = _on(begin.date(), closed)
+        exceptional = covers(begin.date(), closed)
         days.append({"date": begin.date().isoformat(), "spans": [] if exceptional else spans, "exceptional": exceptional})
     return days

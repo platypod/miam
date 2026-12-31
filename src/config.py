@@ -39,6 +39,7 @@ class Settings:
     recipe_sources: tuple[str, ...]
     geocoder_url: str
     business_url: str
+    read_sites: bool
     tile_url: str
     tile_attribution: str
     session_days: int = 30
@@ -80,6 +81,7 @@ def load() -> Settings:
         recipe_sources=tuple(environ.get("RECIPE_SOURCES", "wikibooks,metro,mangerbouger").replace(",", " ").split()),
         geocoder_url=environ.get("GEOCODER_URL", "https://data.geopf.fr/geocodage").rstrip("/"),
         business_url=environ.get("BUSINESS_URL", "https://recherche-entreprises.api.gouv.fr").rstrip("/"),
+        read_sites=_flag("READ_SITES", default=True),
         tile_url=environ.get("TILE_URL") or "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         tile_attribution=environ.get("TILE_ATTRIBUTION")
         or '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',

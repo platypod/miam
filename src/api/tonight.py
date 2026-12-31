@@ -92,14 +92,14 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             "  (SELECT max(visited_on) FROM visit v WHERE v.place_id = p.id) AS visited_on, "
             "  (SELECT avg(total / cardinality(people))::float8 FROM visit v "
             "   WHERE v.place_id = p.id AND total > 0 AND cardinality(people) > 0) AS price, p.osm_id, "
-            f"{hours.CLOSED_PLACE} "
+            f"{hours.WANTED_PLACE} "
             f"{closures.FIELDS} FROM place p LEFT JOIN osm_place o ON o.id = p.osm_id{closures.JOIN}")
         places = [await closures.tell(conn, p) for p in places]
         eaten_out = {r["recipe_id"]: r["name"] for r in await conn.fetch(
             "SELECT d.recipe_id, p.name FROM dish d LEFT JOIN visit v ON v.id = d.visit_id JOIN place p ON p.id = coalesce(v.place_id, d.place_id) "
             "WHERE d.household_id = $1 AND d.recipe_id IS NOT NULL ORDER BY v.visited_on NULLS FIRST", household.id)}
         around = await conn.fetch(
-            f"SELECT {osm.FIELDS}, {hours.CLOSED_OSM}, {osm.DISTANCE} AS distance FROM osm_place o "
+            f"SELECT {osm.FIELDS}, {hours.WANTED_OSM}, {osm.DISTANCE} AS distance FROM osm_place o "
             f"WHERE {osm.NEAR} AND {osm.DISTANCE} <= $3 AND o.kind IN ('restaurant', 'fast_food', 'food_court') "
             "AND (cardinality($4::text[]) = 0 OR o.cuisine && $4) "
             "AND NOT EXISTS (SELECT 1 FROM place p WHERE p.osm_id = o.id) ORDER BY distance LIMIT 600",
@@ -205,11 +205,14 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
             return drop("far") or False
         if ("vegan" in diets and p["vegan"] is False) or ("vegetarian" in diets and p["vegetarian"] is False):
             return drop("allergy") or False
-        is_open = hours.is_open(p["opening_hours"], p["lat"], p["lon"], body.at, p["closed_days"])
+        is_open = hours.is_open(hours.with_site(p["opening_hours"], p["site"]), p["lat"], p["lon"], body.at, p["closed_days"])
         if is_open is False:
             return drop("closed") or False
         o.why("open" if is_open else "hours_unknown")
-        if years := habits.maybe(p["closed_days"], hours.service_day(p["lat"], p["lon"], body.at)):
+        eaten_on = hours.service_day(p["lat"], p["lon"], body.at)
+        if hours.covers(eaten_on, p["announced"]):
+            o.why("announced")
+        elif years := habits.maybe(p["closed_days"], eaten_on):
             o.why("maybe_closed", years=years)
         if distance is not None:
             o.why("near", max(0.0, 1 - distance / 3000), metres=round(distance))

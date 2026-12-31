@@ -169,6 +169,17 @@ and `/icon.svg`. They give the app's public code and, with a valid link, one vot
 Each person chooses their theme (light, dark or the phone's), colour, text size, opening page
 and language. The choices follow the account on every device.
 
+A household can have an address (Settings, Household): searches start there for all its members.
+A phone that shares its position uses that instead. Linked households never see the address.
+
+### What a restaurant's website says
+
+Miam reads up to three pages of the site with plain rules, no AI. A closure found in a sentence is
+shown with that sentence and a link, as "announced": it counts as closed only once someone
+confirms it. Special days the site publishes as data count directly. Hours from the site are used only when
+OpenStreetMap has none. It misses pictures, Facebook pages, sites built entirely in JavaScript
+and vague dates ("back in spring").
+
 ## Outside services
 
 None needs an account, a key or a subscription, and Miam works without them:
@@ -178,11 +189,12 @@ None needs an account, a key or a subscription, and Miam works without them:
 | public.opendatasoft.com | the weekly list of places in France, from OpenStreetMap | the last list stays; add places by hand |
 | data.geopf.fr | addresses in France | type addresses, or tap the map |
 | recherche-entreprises.api.gouv.fr | places that closed for good, in France | no alert from the register |
+| the restaurants' own websites | closures and hours, for your places every week, for another one when its page is opened (once a day at most) | OpenStreetMap's hours, and the closures you type in |
 | fr.wikibooks.org, data.gouv.fr, mangerbouger.fr | public recipes, read once a month | the last ones stay; only your own recipes |
 | tile.openstreetmap.org | the map's images | the map has no background |
 
 Each address is a setting (`PLACES_URL`, `GEOCODER_URL`, `BUSINESS_URL`, `TILE_URL`), and an
-empty one of the first three turns it off. `RECIPE_SOURCES` does the same for recipes. Nutrition and seasons ship with Miam: see
+empty one of the first three turns it off. `RECIPE_SOURCES` does the same for recipes, and `READ_SITES=false` for the restaurants' websites. Nutrition and seasons ship with Miam: see
 [their sources and licences](src/data/README.md). "Search the web" on a dish opens DuckDuckGo in
 your browser, only when you tap it. Importing a recipe or a link reads that page only.
 

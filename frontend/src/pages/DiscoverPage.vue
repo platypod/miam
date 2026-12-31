@@ -9,8 +9,8 @@ import { keepPlace, keptPlaces } from '../deciding'
 import MapView from '../MapView.vue'
 import PlaceFilters, { asQuery, type Filters } from '../PlaceFilters.vue'
 import PlaceSearch from '../PlaceSearch.vue'
-import { locate, position, setPosition, showDistance } from '../position'
-import { here } from '../session'
+import { forgetPosition, locate, position, setPosition, showDistance } from '../position'
+import { active, here } from '../session'
 import { useAction } from '../useAction'
 
 const { t } = useI18n()
@@ -33,6 +33,7 @@ const aroundMe = async () => {
   addresses.value = []
   void load()
 }
+const aroundHome = () => { forgetPosition(); void load() }
 const findAddress = () => run(async () => {
   addresses.value = (await api<{ addresses: Address[] }>('GET', here(`/places/search?q=${encodeURIComponent(where.value)}`))).addresses
   if (!addresses.value.length) error.value = t('errors.address_not_found')
@@ -68,7 +69,8 @@ function select(id: string) {
     <div v-if="addresses.length" class="actions">
       <button v-for="a in addresses" :key="a.label" class="quiet small" @click="choose(a)">{{ a.label }}</button>
     </div>
-    <p v-if="position.at" class="soft">{{ position.label ? $t('discover.around', { where: position.label }) : $t('discover.aroundYou') }}</p>
+    <p v-if="position.at" class="soft">{{ position.label ? $t('discover.around', { where: position.label }) : $t('discover.aroundYou') }} <button v-if="position.own && active?.home" class="quiet small" @click="aroundHome">{{ $t('home.back') }}</button></p>
+    <p v-else class="soft"><RouterLink to="/household">{{ $t('home.set') }}</RouterLink></p>
   </div>
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <template v-if="position.at && found">
@@ -77,7 +79,7 @@ function select(id: string) {
     <ul v-if="found.length" class="list" style="margin-top: 12px">
       <li v-for="p in found" :id="p.osm_id" :key="p.osm_id">
         <span><RouterLink :to="p.place_id ? `/places/${p.place_id}` : `/places/known/${p.osm_id}`">{{ p.name }}</RouterLink>
-          <span class="soft block">{{ [showDistance(p.distance), $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 3).map(cuisineName)].join(' · ') }}</span>
+          <span class="soft block">{{ [showDistance(p.distance), $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.announced ? $t('siteNotices.short') : p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 3).map(cuisineName)].join(' · ') }}</span>
           <a v-if="p.website" class="soft" :href="p.website" target="_blank" rel="noopener noreferrer">{{ $t('places.website') }}</a>
         </span>
         <RouterLink v-if="p.place_id" class="button quiet small" :to="`/places/${p.place_id}`">{{ $t('discover.saved') }}</RouterLink>

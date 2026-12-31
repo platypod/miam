@@ -62,8 +62,8 @@ let started = false
 async function start() {
   if (!await run(async () => { people.value = await readPeople(); foods.value = await loadFoods() })) return
   // Already allowed: no need to ask again at each opening.
-  if (filters.where !== 'home' && !position.at) {
-    void locateIfAllowed().then(() => { if (position.at) fresh() }) // the ideas at home do not wait for it
+  if (filters.where !== 'home' && !position.own) {
+    void locateIfAllowed().then(() => { if (position.own) fresh() }) // the ideas at home do not wait for it
   }
   seen.value = []
   await again()

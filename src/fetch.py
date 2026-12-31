@@ -98,7 +98,12 @@ async def fetch_page(url: str) -> tuple[str, str]:
     """The page's HTML and its final address."""
     response, body = await _get(url, "text/html,application/xhtml+xml", MAX_BYTES)
     try:
-        return body.decode(response.encoding or "utf-8", "replace"), str(response.url)
+        if response.charset_encoding:
+            return body.decode(response.charset_encoding, "replace"), str(response.url)
+        try:
+            return body.decode(), str(response.url)
+        except UnicodeDecodeError:  # an old page, that says nothing or says it inside
+            return body.decode("cp1252", "replace"), str(response.url)
     except LookupError as e:
         raise FetchError(str(e)) from e
 

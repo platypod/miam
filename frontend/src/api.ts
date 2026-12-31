@@ -2,7 +2,7 @@ import type { Look } from './look'
 
 export interface Me { id: string; name: string; email: string | null; is_admin: boolean; language: 'fr' | 'en'; local: boolean; theme: Look['theme']; palette: Look['palette']; text_size: Look['text_size']; start_page: Look['start_page'] }
 export interface AuthConfig { oidc: boolean; oidc_name: string; local: boolean; setup_required: boolean }
-export interface Household { id: string; name: string; role: 'owner' | 'member' }
+export interface Household { id: string; name: string; role: 'owner' | 'member'; home?: { lat: number; lon: number; label: string } | null }
 export interface Member { id: string; name: string; role: 'owner' | 'member' }
 export interface Linked { id: string; name: string }
 export interface Invitation { id: string; kind: 'member' | 'link'; expires_at: string }
@@ -25,10 +25,12 @@ export interface Recipe extends Draft {
 export interface MapSettings { tile_url: string; attribution: string }
 export interface Address { label: string; lat: number; lon: number }
 interface PlaceFacts { name: string; osm_id: string | null; lat: number | null; lon: number | null; cuisine: string[]; opening_hours: string }
-export interface Found extends PlaceFacts { osm_id: string; lat: number; lon: number; kind: string; city: string; phone: string; website: string; siret: string; distance: number; open: boolean | null; maybe_closed: number[]; place_id: string | null }
-export interface PlaceSummary extends PlaceFacts { id: string; address: string; status: 'to_try' | 'visited'; favourite: boolean; rating: number | null; tags: string[]; open: boolean | null; maybe_closed: number[]; shared_by: string | null; visits: number; last_visit: string | null; alert?: PlaceAlert | null; waiting?: string | null }
+export interface Found extends PlaceFacts { osm_id: string; lat: number; lon: number; kind: string; city: string; phone: string; website: string; siret: string; distance: number; open: boolean | null; maybe_closed: number[]; announced?: boolean; place_id: string | null }
+export interface PlaceSummary extends PlaceFacts { id: string; address: string; status: 'to_try' | 'visited'; favourite: boolean; rating: number | null; tags: string[]; open: boolean | null; maybe_closed: number[]; announced?: boolean; shared_by: string | null; visits: number; last_visit: string | null; alert?: PlaceAlert | null; waiting?: string | null }
 /** Days closed on top of the usual hours, both included. */
 export interface ClosedDays { id: string; first_day: string; last_day: string }
+/** What the place says on its own website. `sure`: given as data, not read in a sentence. */
+export interface SiteNotice { id: string; first_day: string; last_day: string; quote: string; sure: boolean }
 /** `years`: when it was closed at that time of the year. */
 export interface ClosedGuess { first_day: string; last_day: string; years: number[] }
 export interface PlaceAlert { kind: 'closed' | 'gone' | 'renamed'; date: string | null; name?: string; key: string }
@@ -38,10 +40,10 @@ export interface Dish { id: string; name: string; rating: number | null; price: 
 export interface Tasted { id: string; name: string; rating: number | null; notes: string; recipe_id: string | null; recipe: string | null }
 export interface Visit { id: string; visited_on: string; people: string[]; total: number | null; notes: string; dishes: Dish[] }
 export interface PlaceDraft extends PlaceFacts { address: string; phone: string; website: string | null; siret: string; source_url: string | null; place_id: string | null }
-export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[]; can_check: boolean; dishes: Tasted[]; visits: Visit[] }
-export type PlaceDetails = Pick<Place, 'name' | 'address' | 'lat' | 'lon' | 'open' | 'week' | 'opening_hours' | 'phone' | 'website' | 'maybe_closed'>
+export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[]; site_notices: SiteNotice[]; site_hours: boolean; site_due: boolean; can_check: boolean; dishes: Tasted[]; visits: Visit[] }
+export type PlaceDetails = Pick<Place, 'name' | 'address' | 'lat' | 'lon' | 'open' | 'week' | 'opening_hours' | 'phone' | 'website' | 'maybe_closed' | 'announced' | 'site_notices' | 'site_hours' | 'site_due'>
 /** A place we have not saved. `place_id`: ours, when we have. */
-export interface KnownPlace extends Omit<Found, 'distance'> { address: string; vegetarian: boolean | null; vegan: boolean | null; takeaway: boolean | null; week: Place['week']; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[] }
+export interface KnownPlace extends Omit<Found, 'distance'> { address: string; vegetarian: boolean | null; vegan: boolean | null; takeaway: boolean | null; week: Place['week']; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[]; site_notices: SiteNotice[]; site_hours: boolean; site_due: boolean }
 export interface ImportItem extends Omit<PlaceDraft, 'place_id'> { status: 'to_try' | 'visited' | null; favourite: boolean; rating: number | null; tags: string[]; notes: string; city?: string; guessed?: boolean; exists: boolean }
 /** `filled` is false when nobody said anything yet: not the same as "no allergy". */
 export interface Person { id: string; name: string; guest: boolean; filled: boolean; allergens: string[]; allergy_foods: string[]; diets: string[]; dislikes: string[]; likes: string[]; cuisines: string[] }

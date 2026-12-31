@@ -160,3 +160,11 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
   calls therefore never follow redirects, and every 401 of ours carries a `detail`.
 - Run one process: the sign-in rate limit and the live updates are in memory.
 - `make check` runs what CI runs.
+
+## Websites of restaurants
+
+- `src/sites.py` reads, `src/site_checks.py` fetches and stores. The reading always runs in a
+  separate process with a time limit and no secrets: a page can be made to hang a pattern.
+- When a page is unclear, give no hours. A wrong "open" costs more than "unknown".
+- `site` and `site_notice` are common to all households: never store who follows a site.
+- A new wording to support comes with a case in `tests/test_sites.py`, with an invented text.

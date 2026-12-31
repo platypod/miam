@@ -50,7 +50,7 @@ const keep = (p: Found) => run(async () => { await keepPlace(p); emit('kept') })
 <template>
   <section v-if="text.length >= 3" style="margin-top: 16px">
     <h2>{{ $t(others ? 'placeSearch.others' : 'placeSearch.title') }}</h2>
-    <p class="soft">{{ position.at ? $t('placeSearch.nearest') : $t('placeSearch.everywhere') }} <button v-if="!position.at" class="quiet small" @click="aroundMe">{{ $t('discover.aroundMe') }}</button></p>
+    <p class="soft">{{ position.at ? $t('placeSearch.nearest') : $t('placeSearch.everywhere') }} <template v-if="position.label">{{ $t('discover.around', { where: position.label }) }}</template> <button v-if="!position.own" class="quiet small" @click="aroundMe">{{ $t('discover.aroundMe') }}</button> <RouterLink v-if="!position.at" to="/household">{{ $t('home.set') }}</RouterLink></p>
     <details v-if="others" class="inner"><summary>{{ $t('tonight.filters') }}<template v-if="count"> ({{ count }})</template></summary><div style="margin-top: 10px"><PlaceFilters v-model="filters" any /></div></details>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-else-if="!found" class="soft">{{ $t('common.loading') }}</p>
@@ -58,7 +58,7 @@ const keep = (p: Found) => run(async () => { await keepPlace(p); emit('kept') })
     <ul v-if="shown.length" class="list">
       <li v-for="p in shown" :key="p.osm_id">
         <span><RouterLink :to="mine(p) ? `/places/${mine(p)}` : `/places/known/${p.osm_id}`">{{ p.name }}</RouterLink>
-          <span class="soft block">{{ [p.city, position.at ? showDistance(p.distance) : '', $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 2).map(cuisineName)].filter(Boolean).join(' · ') }}</span></span>
+          <span class="soft block">{{ [p.city, position.at ? showDistance(p.distance) : '', $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.announced ? $t('siteNotices.short') : p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 2).map(cuisineName)].filter(Boolean).join(' · ') }}</span></span>
         <RouterLink v-if="mine(p)" class="button quiet small" :to="`/places/${mine(p)}`">{{ $t('discover.saved') }}</RouterLink>
         <button v-else class="small" :disabled="busy" :aria-label="`${$t('discover.keep')} ${p.name}`" @click="keep(p)">{{ $t('discover.keep') }}</button>
       </li>

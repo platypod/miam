@@ -6,9 +6,10 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 import db
+import geocode
 import photos
 from api.deps import CurrentAccount, CurrentHousehold, OwnedHousehold, error
 from config import settings
@@ -21,6 +22,12 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 class HouseholdBody(BaseModel):
     name: Name
+
+
+class HomeBody(BaseModel):
+    lat: Annotated[float, Field(ge=-90, le=90)]
+    lon: Annotated[float, Field(ge=-180, le=180)]
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
 
 
 class RoleBody(BaseModel):
@@ -47,11 +54,13 @@ class AcceptBody(TokenBody):
 async def my_households(account: CurrentAccount):
     async with db.tx(account.id) as conn:
         rows = await conn.fetch(
-            "SELECT h.id, h.name, m.role FROM household h JOIN membership m ON m.household_id = h.id "
+            "SELECT h.id, h.name, m.role, o.lat, o.lon, o.label FROM household h JOIN membership m ON m.household_id = h.id "
+            "LEFT JOIN household_home o ON o.household_id = h.id "
             "WHERE m.account_id = $1 ORDER BY m.created_at, h.id",
             account.id,
         )
-    return [dict(r) for r in rows]
+    return [{"id": r["id"], "name": r["name"], "role": r["role"],
+             "home": {"lat": r["lat"], "lon": r["lon"], "label": r["label"]} if r["label"] else None} for r in rows]
 
 
 @router.post("/households", status_code=201)
@@ -64,13 +73,29 @@ async def create_household(body: HouseholdBody, account: CurrentAccount):
             "INSERT INTO membership (household_id, account_id, role) VALUES ($1, $2, 'owner')",
             household_id, account.id,
         )
-    return {"id": household_id, "name": body.name, "role": "owner"}
+    return {"id": household_id, "name": body.name, "role": "owner", "home": None}
 
 
 @router.patch("/h/{household_id}", status_code=204)
 async def rename_household(body: HouseholdBody, household: OwnedHousehold):
     async with household.tx() as conn:
         await conn.execute("UPDATE household SET name = $2 WHERE id = $1", household.id, body.name)
+
+
+@router.put("/h/{household_id}/home", status_code=204)
+async def set_home(body: HomeBody, household: CurrentHousehold):
+    """Where searches start for everyone in the household. Any member. The point is kept to about a hundred metres."""
+    label = body.label or await geocode.address_at(body.lat, body.lon) or f"{body.lat:.3f}, {body.lon:.3f}"
+    async with household.tx() as conn:
+        await conn.execute("INSERT INTO household_home (household_id, lat, lon, label) VALUES ($1, $2, $3, $4) "
+                           "ON CONFLICT (household_id) DO UPDATE SET lat = excluded.lat, lon = excluded.lon, label = excluded.label",
+                           household.id, round(body.lat, 3), round(body.lon, 3), label[:200])
+
+
+@router.delete("/h/{household_id}/home", status_code=204)
+async def forget_home(household: CurrentHousehold):
+    async with household.tx() as conn:
+        await conn.execute("DELETE FROM household_home WHERE household_id = $1", household.id)
 
 
 @router.delete("/h/{household_id}", status_code=204)

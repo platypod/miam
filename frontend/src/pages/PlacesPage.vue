@@ -67,7 +67,7 @@ const lost = computed(() => found.value.length - pins.value.length)
       <li v-for="{ p, far: metres } in found" :key="p.id" class="link">
         <RouterLink :to="`/places/${p.id}`">
           <span v-if="p.favourite" :aria-label="$t('places.favourite')">♥ </span>{{ p.name }} <StarRating v-if="p.rating" :model-value="p.rating" readonly />
-          <span class="soft block">{{ [metres === null ? '' : showDistance(metres), $t(`places.${p.status}`), p.open === null ? '' : $t(p.open ? 'places.openNow' : 'places.closedNow'), p.maybe_closed?.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 2).map(cuisineName), ...p.tags].filter(Boolean).join(' · ') }}</span>
+          <span class="soft block">{{ [metres === null ? '' : showDistance(metres), $t(`places.${p.status}`), p.open === null ? '' : $t(p.open ? 'places.openNow' : 'places.closedNow'), p.announced ? $t('siteNotices.short') : p.maybe_closed?.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 2).map(cuisineName), ...p.tags].filter(Boolean).join(' · ') }}</span>
           <span v-if="p.lat === null" class="flag block">{{ $t('places.locate') }}</span>
           <span v-if="p.waiting" class="soft block">{{ $t('closure.waiting', { date: $d(new Date(`${p.waiting}T12:00:00`), 'long') }) }}</span>
           <span v-if="p.shared_by" class="soft block">{{ $t('recipes.sharedBy', { name: p.shared_by }) }}</span>

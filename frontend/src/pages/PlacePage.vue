@@ -10,6 +10,7 @@ import { cuisineName } from '../cuisines'
 import PlaceFacts from '../PlaceFacts.vue'
 import PlaceOpinion from '../PlaceOpinion.vue'
 import { active, here } from '../session'
+import SiteNotices from '../SiteNotices.vue'
 import StarRating from '../StarRating.vue'
 import { useAction } from '../useAction'
 
@@ -57,6 +58,7 @@ const drop = () => run(async () => { await api('DELETE', here(`${path}/shares/${
       <div v-if="!place.shared_by" class="actions" style="margin: 8px 0 4px"><button class="quiet small" :disabled="busy" @click="stillOpen">{{ $t(place.alert.kind === 'renamed' ? 'closure.sameName' : 'closure.stillOpen') }}</button></div>
     </section>
     <p class="soft"><span v-if="place.favourite">♥ </span>{{ [$t(`places.${place.status}`), ...place.cuisine.map(cuisineName), ...place.tags].join(' · ') }} <StarRating v-if="place.rating" :model-value="place.rating" readonly /></p>
+    <SiteNotices :place="place" :path="path" :saved="!place.shared_by" @changed="reload" />
     <PlaceFacts :place="place"><PlaceOpinion v-if="!place.shared_by" :place="place" @changed="reload" /></PlaceFacts>
     <p v-if="place.source_url" class="soft"><a :href="place.source_url" target="_blank" rel="noopener noreferrer">{{ $t('places.source') }}</a></p>
     <p v-if="place.shared_by && place.notes" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ place.notes }}</p>

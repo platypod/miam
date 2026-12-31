@@ -11,6 +11,7 @@ import asyncpg
 import pytest
 from fastapi.routing import APIRoute
 
+from conftest import OWNER_URL
 from helpers import invite, link, new_household, new_recipe, ok, picture, sign_in
 
 # Every route working inside a household, with a valid body. A new route fails
@@ -19,6 +20,8 @@ SOON = str(date.today())
 HOUSEHOLD_ROUTES = {
     ("PATCH", "/api/h/{household_id}"): {"name": "Hacked"},
     ("DELETE", "/api/h/{household_id}"): None,
+    ("PUT", "/api/h/{household_id}/home"): {"lat": 1, "lon": 1, "label": "Hacked"},
+    ("DELETE", "/api/h/{household_id}/home"): None,
     ("GET", "/api/h/{household_id}/members"): None,
     ("PATCH", "/api/h/{household_id}/members/{account_id}"): {"role": "owner"},
     ("DELETE", "/api/h/{household_id}/members/{account_id}"): None,
@@ -53,6 +56,9 @@ HOUSEHOLD_ROUTES = {
     ("PUT", "/api/h/{household_id}/places/{place_id}/alert"): {"key": "Hacked"},
     ("POST", "/api/h/{household_id}/places/{place_id}/closed-days"): {"first_day": SOON, "last_day": SOON},
     ("DELETE", "/api/h/{household_id}/places/{place_id}/closed-days/{closed_id}"): None,
+    ("POST", "/api/h/{household_id}/places/{place_id}/site"): None,
+    ("POST", "/api/h/{household_id}/places/known/{kind}/{number}/site"): None,
+    ("DELETE", "/api/h/{household_id}/places/{place_id}/site-notices/{notice_id}"): None,
     ("GET", "/api/h/{household_id}/places/{place_id}/business"): None,
     ("PUT", "/api/h/{household_id}/places/{place_id}/business"): {"siret": "1" * 14},
     ("GET", "/api/h/{household_id}/places/{place_id}/shares"): None,
@@ -92,6 +98,8 @@ HOUSEHOLD_ROUTES = {
     ("POST", "/api/h/{household_id}/votes/{vote_id}/close"): None,
     ("DELETE", "/api/h/{household_id}/votes/{vote_id}"): None,
 }
+
+SITE = "https://secret.example/"
 
 # Valid for the routes that read them, ignored by the others.
 QUERY = {"lat": 45.7, "lon": 4.8, "q": "table", "start": "2026-01-01"}
@@ -133,10 +141,16 @@ async def world(app, provider):
     lines = (await ok(alice.get(f"/api/h/{a}/recipes/{recipe}")))["ingredients"]
     await ok(alice.put(f"/api/h/{a}/recipes/{recipe}/shares/{f}"))
     # A place shared with Friend, so that its share is there to attack; its visit is not shared.
-    place = (await ok(alice.post(f"/api/h/{a}/places", json={"name": "Secret table", "lat": 45.7, "lon": 4.8})))["id"]
+    place = (await ok(alice.post(f"/api/h/{a}/places", json={"name": "Secret table", "lat": 45.7, "lon": 4.8, "website": SITE})))["id"]
     await ok(alice.put(f"/api/h/{a}/places/{place}/shares/{f}"))
     await ok(alice.post(f"/api/h/{a}/places/{place}/closed-days", json={"first_day": SOON, "last_day": SOON}))
     closed = (await ok(alice.get(f"/api/h/{a}/places/{place}")))["closed_days"][0]["id"]
+    await ok(alice.put(f"/api/h/{a}/home", json={"lat": 45.7, "lon": 4.8, "label": "Secret street"}))
+    owner = await asyncpg.connect(OWNER_URL)
+    await owner.execute("INSERT INTO site (url) VALUES ($1) ON CONFLICT DO NOTHING", SITE)
+    notice = str(await owner.fetchval("INSERT INTO site_notice (url, first_day, last_day, quote, sure) VALUES ($1, $2, $2, 'x', false) RETURNING id",
+                                      SITE, date.fromisoformat(SOON)))
+    await owner.close()
     photo = (await ok(alice.post(f"/api/h/{a}/photos", content=picture())))["id"]
     visit = (await ok(alice.post(f"/api/h/{a}/places/{place}/visits", json={
         "visited_on": "2026-05-01", "people": ["Alice"], "dishes": [{"name": "Soup", "photo_id": photo, "recipe_id": recipe}]})))["id"]
@@ -164,7 +178,7 @@ async def world(app, provider):
     return {
         "alice": alice, "mallory": mallory, "a": a, "m": m, "token": token,
         "ids": {"recipe_id": recipe, "ingredient_id": lines[0]["id"], "invitation_id": invitation, "other_id": f,
-                "place_id": place, "closed_id": closed, "visit_id": visit, "dish_id": dish, "photo_id": photo,
+                "place_id": place, "closed_id": closed, "notice_id": notice, "visit_id": visit, "dish_id": dish, "photo_id": photo,
                 "entry_id": entry, "item_id": item, "stock_id": stock, "person_id": guest, "vote_id": vote, "public_id": str(uuid.uuid4()), "kind": "node", "number": "999999",
                 "account_id": (await ok(alice.get("/api/me")))["id"]},
     }
@@ -194,7 +208,7 @@ def test_every_route_is_covered(app):
 async def snapshot(owner, w):
     """Everything stored about Alice's household."""
     out = {}
-    for table, column in [("household", "id"), ("membership", "household_id"), ("recipe", "household_id"),
+    for table, column in [("household", "id"), ("household_home", "household_id"), ("membership", "household_id"), ("recipe", "household_id"),
                           ("invitation", "household_id"), ("household_link", "household_id"),
                           ("share_grant", "from_household_id"), ("place", "household_id"), ("visit", "household_id"),
                           ("dish", "household_id"), ("photo", "household_id"), ("ingredient", "household_id"),
