@@ -48,6 +48,8 @@ build order, is in the platypod repo: `docs/plans/food-app.md`. All 8 steps are 
   add a free text to them: it would be a way to publish. `hours.py` puts them over the usual hours.
 - **Bound every search in opening hours**: `next_change()` takes seconds on a place that never
   closes, and the whole server waits.
+- **A guess is not a closure.** `habits.py` expects past closed days again (`maybe_closed`, with the
+  years). It is computed when read, never stored, and never changes `open`.
 - **Unknown is not closed.** `open` is true, false or null, and the screens say "unknown".
 - **Visits and dishes are never shared**, even when their place is. A dish hangs on a visit, or
   directly on a place (a score and a note, no visit): read both.

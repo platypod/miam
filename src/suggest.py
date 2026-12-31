@@ -18,7 +18,7 @@ import shopping
 WEIGHTS = {
     "leftover": 5, "expires": 3, "uses_soon": 3, "all_home": 3, "missing": -1,
     "likes": 1.5, "dislikes": -3, "recent": -4, "long_ago": 1, "planned": -4,
-    "check": -2, "favourite": 2, "rating": 1.5, "to_try": 1, "cuisine": 2, "near": 2, "price": 0, "new_place": -1.5, "new_recipe": -1.5, "hours_unknown": -1,
+    "check": -2, "favourite": 2, "rating": 1.5, "to_try": 1, "cuisine": 2, "near": 2, "price": 0, "new_place": -1.5, "new_recipe": -1.5, "hours_unknown": -1, "maybe_closed": -3,
     "in_season": 1, "out_season": -1, "dish_out": 1.5, "waiting": 1,
 }
 SHOWN = 6

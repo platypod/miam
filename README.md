@@ -92,6 +92,8 @@ whose link you give it.
   and note, never its dishes or visits.
 - **Cook that dish**: link a dish eaten outside to one of your recipes, or add one. It then
   comes up in the suggestions until you cook it.
+- **Closures to expect**: past closed days are kept, and Miam says "maybe closed" at the same time
+  of the year for the next three years. It never counts such a place as closed.
 - **Closed days**: holidays, works, a bank holiday. Anyone adds them on a place, and it then
   counts as closed: in the lists, the suggestions and the week. On a place known to
   OpenStreetMap, **every household on the server sees them**, without knowing who wrote them,

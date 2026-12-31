@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from starlette.concurrency import run_in_threadpool
 
 import closures
+import habits
 import geocode
 import hours
 import names
@@ -96,7 +97,25 @@ def _values(body: PlaceBody) -> tuple:
 
 def _with_hours(row) -> dict:
     out = dict(row)
-    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=out.pop("closed_days"))
+    closed = out.pop("closed_days")
+    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=closed)
+    out["maybe_closed"] = [] if out["open"] is False else habits.maybe(closed, hours.service_day(out["lat"], out["lon"], None))
+    return out
+
+
+async def _closed(conn: asyncpg.Connection, osm_id: str | None, place_id: UUID | None) -> list[asyncpg.Record]:
+    return await conn.fetch("SELECT id, first_day, last_day FROM closed_days WHERE osm_id = $1 OR place_id = $2 "
+                            "ORDER BY first_day, last_day", osm_id, place_id)
+
+
+def _with_closed(out: dict, closed: list[asyncpg.Record]) -> dict:
+    """To come, past, and what the past lets us expect."""
+    today, days = date.today(), [(c["first_day"], c["last_day"]) for c in closed]
+    out = _with_hours({**out, "closed_days": days})
+    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=days)
+    out["closed_days"] = [dict(c) for c in closed if c["last_day"] >= today]
+    out["past_closed"] = [dict(c) for c in reversed(closed) if c["last_day"] < today]
+    out["closed_guesses"] = habits.guesses(days, today)
     return out
 
 
@@ -207,12 +226,8 @@ async def known_place(kind: Literal["node", "way", "relation"], number: Annotate
         out = await _known(conn, osm_id, household)
         if not out:
             raise error(404, "not_found")
-        closed = await conn.fetch("SELECT id, first_day, last_day FROM closed_days WHERE osm_id = $1 "
-                                  "AND last_day >= current_date ORDER BY first_day, last_day", osm_id)
-    days = [(c["first_day"], c["last_day"]) for c in closed]
-    out["open"] = hours.is_open(out["opening_hours"], out["lat"], out["lon"], closed=days)
-    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=days)
-    out["closed_days"] = [dict(c) for c in closed]
+        closed = await _closed(conn, osm_id, None)
+    out = _with_closed(out, closed)
     out["address"] = await geocode.address_at(out["lat"], out["lon"]) or out["city"]
     return out
 
@@ -372,12 +387,8 @@ async def get_place(place_id: UUID, household: CurrentHousehold):
         tasted = await conn.fetch(
             "SELECT d.id, d.name, d.rating, d.notes, d.recipe_id, r.title AS recipe "
             "FROM dish d LEFT JOIN recipe r ON r.id = d.recipe_id WHERE d.place_id = $1 ORDER BY lower(d.name), d.id", place_id)
-        closed = await conn.fetch(
-            "SELECT id, first_day, last_day FROM closed_days WHERE (osm_id = $1 OR place_id = $2) "
-            "AND last_day >= current_date ORDER BY first_day, last_day", row["osm_id"], place_id)
-    out = _with_hours(row)
-    out["week"] = hours.week(out["opening_hours"], out["lat"], out["lon"], closed=[(c["first_day"], c["last_day"]) for c in closed])
-    out["closed_days"] = [dict(c) for c in closed]
+        closed = await _closed(conn, row["osm_id"], place_id)
+    out = _with_closed(dict(row), closed)
     # Can be asked for by hand: nothing in the register is linked to this place yet.
     out["can_check"] = bool(settings.business_url) and not known and row["lat"] is not None and not row["shared_by"]
     out["dishes"] = [dict(d) for d in tasted]
@@ -486,13 +497,13 @@ class ClosedDays(BaseModel):
     last_day: date
 
     @model_validator(mode="after")
-    def soon(self):
-        # A day of margin: it may still be yesterday where the person is.
+    def in_reach(self):
+        """Past ones too: they tell when it may close again."""
         today = date.today()
         if not self.first_day <= self.last_day <= self.first_day + timedelta(days=366):
             raise ValueError("the last day comes after the first, within a year")
-        if self.last_day < today - timedelta(days=1) or self.first_day > today + timedelta(days=731):
-            raise ValueError("closed days are to come")
+        if self.first_day < today - timedelta(days=1096) or self.first_day > today + timedelta(days=731):
+            raise ValueError("three years back, two years ahead")
         return self
 
 
@@ -509,9 +520,11 @@ async def add_closed_days(place_id: UUID, body: ClosedDays, household: CurrentHo
     """Seen by every household when the place is on OpenStreetMap, without saying who wrote it."""
     async with household.tx() as conn:
         osm_id, own_id = await _public_id(conn, place_id)
-        await conn.execute("DELETE FROM closed_days WHERE (osm_id = $1 OR place_id = $2) AND last_day < current_date - 60",
+        await conn.execute("DELETE FROM closed_days WHERE (osm_id = $1 OR place_id = $2) AND last_day < current_date - 3650",
                            osm_id, own_id)
-        if await conn.fetchval("SELECT count(*) FROM closed_days WHERE osm_id = $1 OR place_id = $2", osm_id, own_id) >= 30:
+        count = await conn.fetchrow("SELECT count(*) AS total, count(*) FILTER (WHERE last_day >= current_date) AS ahead "
+                                    "FROM closed_days WHERE osm_id = $1 OR place_id = $2", osm_id, own_id)
+        if count["ahead"] >= 30 or count["total"] >= 200:
             raise error(409, "too_many_closed_days")
         await conn.execute("INSERT INTO closed_days (osm_id, place_id, first_day, last_day) VALUES ($1, $2, $3, $4) "
                            "ON CONFLICT DO NOTHING", osm_id, own_id, body.first_day, body.last_day)

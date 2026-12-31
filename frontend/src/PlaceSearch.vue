@@ -58,7 +58,7 @@ const keep = (p: Found) => run(async () => { await keepPlace(p); emit('kept') })
     <ul v-if="shown.length" class="list">
       <li v-for="p in shown" :key="p.osm_id">
         <span><RouterLink :to="mine(p) ? `/places/${mine(p)}` : `/places/known/${p.osm_id}`">{{ p.name }}</RouterLink>
-          <span class="soft block">{{ [p.city, position.at ? showDistance(p.distance) : '', $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), ...p.cuisine.slice(0, 2).map(cuisineName)].filter(Boolean).join(' · ') }}</span></span>
+          <span class="soft block">{{ [p.city, position.at ? showDistance(p.distance) : '', $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 2).map(cuisineName)].filter(Boolean).join(' · ') }}</span></span>
         <RouterLink v-if="mine(p)" class="button quiet small" :to="`/places/${mine(p)}`">{{ $t('discover.saved') }}</RouterLink>
         <button v-else class="small" :disabled="busy" :aria-label="`${$t('discover.keep')} ${p.name}`" @click="keep(p)">{{ $t('discover.keep') }}</button>
       </li>

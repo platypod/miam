@@ -77,7 +77,7 @@ function select(id: string) {
     <ul v-if="found.length" class="list" style="margin-top: 12px">
       <li v-for="p in found" :id="p.osm_id" :key="p.osm_id">
         <span><RouterLink :to="p.place_id ? `/places/${p.place_id}` : `/places/known/${p.osm_id}`">{{ p.name }}</RouterLink>
-          <span class="soft block">{{ [showDistance(p.distance), $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), ...p.cuisine.slice(0, 3).map(cuisineName)].join(' · ') }}</span>
+          <span class="soft block">{{ [showDistance(p.distance), $t(p.open === null ? 'places.hoursUnknown' : p.open ? 'places.openNow' : 'places.closedNow'), p.maybe_closed.length ? $t('closedDays.maybe') : '', ...p.cuisine.slice(0, 3).map(cuisineName)].join(' · ') }}</span>
           <a v-if="p.website" class="soft" :href="p.website" target="_blank" rel="noopener noreferrer">{{ $t('places.website') }}</a>
         </span>
         <RouterLink v-if="p.place_id" class="button quiet small" :to="`/places/${p.place_id}`">{{ $t('discover.saved') }}</RouterLink>

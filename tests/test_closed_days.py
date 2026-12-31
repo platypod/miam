@@ -7,6 +7,7 @@ import asyncpg
 import pytest
 
 import db
+import habits
 import hours
 import osm
 from helpers import link, new_household, ok, sign_in
@@ -95,7 +96,7 @@ async def test_a_place_typed_by_hand(two):
 
 async def test_limits(two, owner):
     (ana, a, pa, _), (ben, _, _, hb) = two
-    for first, last in ((2, 1), (-5, -3), (0, 400), (900, 901)):
+    for first, last in ((2, 1), (-1200, -1199), (0, 400), (900, 901)):
         assert (await ana.post(f"{a}/places/{pa}/closed-days", json={"first_day": day(first), "last_day": day(last)})).status_code == 422
     for n in range(30):
         await ok(ana.post(f"{a}/places/{pa}/closed-days", json={"first_day": day(n), "last_day": day(n)}))
@@ -116,3 +117,47 @@ async def test_preferences(two):
     assert after == {**before, "theme": "dark", "palette": "blue"} == await ok(ana.get("/api/me"))
     assert (await ok(ben.get("/api/me")))["theme"] == "auto"
     assert (await ana.patch("/api/me", json={"palette": "url(x)"})).status_code == 422
+
+
+def test_guess_from_past_years():
+    def told(closed, today):
+        return [(str(g["first_day"]), str(g["last_day"]), g["years"]) for g in habits.guesses(closed, today)]
+
+    summer25, summer26 = (date(2025, 8, 4), date(2025, 8, 24)), (date(2026, 8, 3), date(2026, 8, 23))
+    christmas = (date(2025, 12, 25), date(2025, 12, 25))
+    # Whole weeks keep their Monday; a single date stays that date.
+    assert told([summer25, christmas], date(2026, 1, 10)) == [("2026-08-03", "2026-08-23", [2025]), ("2026-12-25", "2026-12-25", [2025])]
+    # Two years agree: one guess, from the latest dates.
+    assert told([summer25, summer26], date(2026, 12, 31)) == [("2027-08-02", "2027-08-22", [2025, 2026])]
+    # This year's dates are known, even moved by two weeks: nothing to guess.
+    assert told([summer25, (date(2026, 8, 17), date(2026, 8, 30))], date(2026, 7, 1)) == []
+    # Christmas and New Year of the same winter stay apart, and one known does not hide the other.
+    winter = [christmas, (date(2026, 1, 1), date(2026, 1, 1))]
+    assert told(winter, date(2026, 12, 1)) == [("2026-12-25", "2026-12-25", [2025]), ("2027-01-01", "2027-01-01", [2026])]
+    assert told([*winter, (date(2026, 12, 25), date(2026, 12, 25))], date(2026, 12, 1)) == [("2027-01-01", "2027-01-01", [2026])]
+    # Months of works are no habit, and what is too old says nothing.
+    assert told([(date(2025, 3, 1), date(2025, 6, 1)), (date(2021, 8, 1), date(2021, 8, 20))], date(2026, 1, 1)) == []
+    assert told([(date(2024, 2, 29), date(2024, 2, 29))], date(2025, 1, 1)) == [("2025-02-28", "2025-02-28", [2024])]
+    assert habits.maybe([summer25], date(2026, 8, 10)) == [2025] and habits.maybe([summer25], date(2026, 9, 1)) == []
+
+
+async def test_a_past_closure_warns_and_closes_nothing(two):
+    (ana, a, pa, _), (ben, b, pb, _) = two
+    # Two weeks last year, around the same day as today.
+    await ok(ana.post(f"{a}/places/{pa}/closed-days", json={"first_day": day(-372), "last_day": day(-358)}))
+    seen = await ok(ben.get(f"{b}/places/{pb}"))
+    year = (TODAY - timedelta(days=372)).year
+    assert seen["closed_days"] == [] and len(seen["past_closed"]) == 1 and seen["open"] is True
+    assert seen["maybe_closed"] == [year] and seen["closed_guesses"][0]["years"] == [year]
+    assert (await ok(ben.get(f"{b}/places")))[0]["maybe_closed"] == [year]
+    got = await ok(ben.post(f"{b}/tonight", json={"at": f"{day(1)}T20:00:00+02:00", "where": "out"}))
+    zinc = next(o for o in got["options"] if o["title"] == "Le Petit Zinc")
+    assert {"code": "maybe_closed", "years": [year]} in zinc["reasons"]
+    entry = {"type": "plan.add", "meal": "dinner", "kind": "place", "place_id": pb, "title": "x"}
+    state = await ok(ben.post(f"{b}/week/sync", json={"changes": [
+        {**entry, "id": str(uuid4()), "entry": str(uuid4()), "day": day(n)} for n in (1, 60)]}))
+    assert [(e["closed"], e["maybe_closed"]) for e in state["entries"]] == [(False, [year]), (False, [])]
+    # Someone says when it closes this time: no guess any more, and the past stays.
+    await ok(ben.post(f"{b}/places/{pb}/closed-days", json={"first_day": day(3), "last_day": day(12)}))
+    seen = await ok(ana.get(f"{a}/places/{pa}"))
+    assert seen["maybe_closed"] == [] and len(seen["past_closed"]) == 1 and seen["closed_guesses"] == []

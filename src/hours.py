@@ -10,9 +10,10 @@ from opening_hours import OpeningHours, State
 UTC = ZoneInfo("UTC")  # the library wants a named zone
 
 # The days people said a place is closed: [[first, last], ...], over what the usual hours say.
+# With the last years: see habits.py.
 # {osm} and {place} are SQL: its OpenStreetMap number and its own id.
 _CLOSED = ("ARRAY(SELECT ARRAY[c.first_day, c.last_day] FROM closed_days c WHERE (c.osm_id = {osm} OR c.place_id = {place}) "
-           "AND c.last_day >= current_date - 1 ORDER BY c.first_day) AS closed_days")
+           "AND c.last_day >= current_date - 1100 ORDER BY c.first_day) AS closed_days")
 CLOSED_PLACE = _CLOSED.format(osm="p.osm_id", place="p.id")
 CLOSED_OSM = _CLOSED.format(osm="o.id", place="NULL::uuid")
 
@@ -40,7 +41,7 @@ def _zone(lat: float, lon: float) -> tzinfo:
     return next(iter(_parse("24/7", lat, lon).intervals(datetime.now(UTC))))[0].tzinfo
 
 
-def _service_day(lat: float | None, lon: float | None, at: datetime | None) -> date:
+def service_day(lat: float | None, lon: float | None, at: datetime | None) -> date:
     """The day there. Until 5 in the morning, the evening before is not over."""
     # Without a position: the phone's own time when it gave it, else France's.
     zone = _zone(lat, lon) if lat is not None else at.tzinfo if at else ZoneInfo("Europe/Paris")
@@ -49,7 +50,7 @@ def _service_day(lat: float | None, lon: float | None, at: datetime | None) -> d
 
 def is_open(text: str, lat: float | None, lon: float | None, at: datetime | None = None, closed=()) -> bool | None:
     """None when we do not know. Never a guess. `closed`: see CLOSED_PLACE."""
-    if closed and _on(_service_day(lat, lon, at), closed):
+    if closed and _on(service_day(lat, lon, at), closed):
         return False
     if not text or lat is None or not (hours := _parse(text, lat, lon)):
         return None

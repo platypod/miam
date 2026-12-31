@@ -25,10 +25,12 @@ export interface Recipe extends Draft {
 export interface MapSettings { tile_url: string; attribution: string }
 export interface Address { label: string; lat: number; lon: number }
 interface PlaceFacts { name: string; osm_id: string | null; lat: number | null; lon: number | null; cuisine: string[]; opening_hours: string }
-export interface Found extends PlaceFacts { osm_id: string; lat: number; lon: number; kind: string; city: string; phone: string; website: string; siret: string; distance: number; open: boolean | null; place_id: string | null }
-export interface PlaceSummary extends PlaceFacts { id: string; address: string; status: 'to_try' | 'visited'; favourite: boolean; rating: number | null; tags: string[]; open: boolean | null; shared_by: string | null; visits: number; last_visit: string | null; alert?: PlaceAlert | null; waiting?: string | null }
+export interface Found extends PlaceFacts { osm_id: string; lat: number; lon: number; kind: string; city: string; phone: string; website: string; siret: string; distance: number; open: boolean | null; maybe_closed: number[]; place_id: string | null }
+export interface PlaceSummary extends PlaceFacts { id: string; address: string; status: 'to_try' | 'visited'; favourite: boolean; rating: number | null; tags: string[]; open: boolean | null; maybe_closed: number[]; shared_by: string | null; visits: number; last_visit: string | null; alert?: PlaceAlert | null; waiting?: string | null }
 /** Days closed on top of the usual hours, both included. */
 export interface ClosedDays { id: string; first_day: string; last_day: string }
+/** `years`: when it was closed at that time of the year. */
+export interface ClosedGuess { first_day: string; last_day: string; years: number[] }
 export interface PlaceAlert { kind: 'closed' | 'gone' | 'renamed'; date: string | null; name?: string; key: string }
 export interface Business { siret: string; name: string; address: string; state: 'open' | 'closed' | 'unknown'; closed_on: string | null; same: boolean }
 export interface Dish { id: string; name: string; rating: number | null; price: number | null; photo_id: string | null; recipe_id: string | null; recipe: string | null }
@@ -36,17 +38,17 @@ export interface Dish { id: string; name: string; rating: number | null; price: 
 export interface Tasted { id: string; name: string; rating: number | null; notes: string; recipe_id: string | null; recipe: string | null }
 export interface Visit { id: string; visited_on: string; people: string[]; total: number | null; notes: string; dishes: Dish[] }
 export interface PlaceDraft extends PlaceFacts { address: string; phone: string; website: string | null; siret: string; source_url: string | null; place_id: string | null }
-export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; can_check: boolean; dishes: Tasted[]; visits: Visit[] }
-export type PlaceDetails = Pick<Place, 'name' | 'address' | 'lat' | 'lon' | 'open' | 'week' | 'opening_hours' | 'phone' | 'website'>
+export interface Place extends Omit<PlaceSummary, 'visits' | 'last_visit'> { notes: string; phone: string; website: string | null; source_url: string | null; siret: string; week: { date: string; spans: string[][]; exceptional: boolean }[] | null; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[]; can_check: boolean; dishes: Tasted[]; visits: Visit[] }
+export type PlaceDetails = Pick<Place, 'name' | 'address' | 'lat' | 'lon' | 'open' | 'week' | 'opening_hours' | 'phone' | 'website' | 'maybe_closed'>
 /** A place we have not saved. `place_id`: ours, when we have. */
-export interface KnownPlace extends Omit<Found, 'distance'> { address: string; vegetarian: boolean | null; vegan: boolean | null; takeaway: boolean | null; week: Place['week']; closed_days: ClosedDays[] }
+export interface KnownPlace extends Omit<Found, 'distance'> { address: string; vegetarian: boolean | null; vegan: boolean | null; takeaway: boolean | null; week: Place['week']; closed_days: ClosedDays[]; past_closed: ClosedDays[]; closed_guesses: ClosedGuess[] }
 export interface ImportItem extends Omit<PlaceDraft, 'place_id'> { status: 'to_try' | 'visited' | null; favourite: boolean; rating: number | null; tags: string[]; notes: string; city?: string; guessed?: boolean; exists: boolean }
 /** `filled` is false when nobody said anything yet: not the same as "no allergy". */
 export interface Person { id: string; name: string; guest: boolean; filled: boolean; allergens: string[]; allergy_foods: string[]; diets: string[]; dislikes: string[]; likes: string[]; cuisines: string[] }
 interface Cause { kind: 'allergen' | 'food' | 'diet'; what: string; because: string[] }
 export interface Verdict { person: string; status: 'contains' | 'check' | 'not_found'; contains: Cause[]; check: Cause[]; unread: string[]; empty: boolean }
 export type Warning = Verdict | { person: string; status: 'ask' }
-export interface Reason { code: string; n?: number; foods?: string[]; people?: string[]; date?: string; metres?: number; cuisines?: string[]; portions?: number | null; frozen?: boolean; place?: string }
+export interface Reason { code: string; n?: number; foods?: string[]; people?: string[]; date?: string; metres?: number; cuisines?: string[]; portions?: number | null; frozen?: boolean; place?: string; years?: number[] }
 export interface TonightOption {
   key: string; kind: 'recipe' | 'leftover' | 'place' | 'public'; home: boolean; title: string; public_id?: string; source?: string; recipe_id?: string | null; stock_id?: string; place_id?: string | null
   servings?: number | null; cuisine?: string[]; found?: Omit<Found, 'distance' | 'open' | 'place_id' | 'kind' | 'city'>; reasons: Reason[]; warnings: Warning[]

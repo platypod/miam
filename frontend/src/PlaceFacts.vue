@@ -16,6 +16,7 @@ const day = (date: string) => new Date(`${date}T12:00:00`)
 <template>
   <p v-if="place.address">{{ place.address }}</p>
   <p><strong>{{ $t(place.open === null ? 'places.hoursUnknown' : place.open ? 'places.openNow' : 'places.closedNow') }}</strong></p>
+  <p v-if="place.maybe_closed.length" class="flag">{{ $t('closedDays.today', { years: place.maybe_closed.join(', ') }) }}</p>
   <details v-if="place.week" class="card">
     <summary>{{ $t('places.hours') }}</summary>
     <ul class="plain" style="list-style: none; padding: 0">

@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 import closures
 import diet
+import habits
 import hours
 import osm
 import public_recipes
@@ -208,6 +209,8 @@ async def tonight(body: TonightBody, household: CurrentHousehold):
         if is_open is False:
             return drop("closed") or False
         o.why("open" if is_open else "hours_unknown")
+        if years := habits.maybe(p["closed_days"], hours.service_day(p["lat"], p["lon"], body.at)):
+            o.why("maybe_closed", years=years)
         if distance is not None:
             o.why("near", max(0.0, 1 - distance / 3000), metres=round(distance))
         if good := sorted(liked & set(p["cuisine"])):
